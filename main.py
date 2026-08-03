@@ -1,35 +1,38 @@
-import json
-import pandas as pd
+from sqlalchemy import create_engine, func
+from sqlalchemy.orm import sessionmaker
+from model import Book, Verse, WordInfo
+import fastapi
+import schema
 
-from model import Bible
-import asyncio
-from googletrans import Translator
+kjv = sessionmaker(bind=create_engine('sqlite:///kjv.db'))()
+hebrew = sessionmaker(bind=create_engine('sqlite:///hebrew.db'))()
 
-# Load KJV Bible
-KJV = Bible("kjv_bible.json")
-OT = Bible("hebrew_OT.json")
-OT_tagged = Bible("hebrew_OT_tagged.json")
+app = fastapi.FastAPI()
 
 
-translator = Translator()
+app.post("/verse", response_model=schema.VerseResponse)
+def get_verse(book, chapter, verse):
+    book = book.lower()
+    kjv_verse = (kjv.query(Verse).join(Book).filter(func.lower(Book.name) == book, Verse.chapter == chapter, Verse.verse == verse).first())
+    h_verse = (hebrew.query(Verse).join(Book).filter(func.lower(Book.name) == book, Verse.chapter == chapter, Verse.verse == verse).first())
+    word_info = (hebrew.query(WordInfo).join(Verse, Verse.id == WordInfo.verse_id).join(Book, Book.id == Verse.book_id).filter(func.lower(Book.name) == book, Verse.chapter == chapter, Verse.verse == verse).filter(WordInfo.gloss.isnot(None)).filter(WordInfo.gloss != "-").order_by(WordInfo.position).all())
+    return {'kjv': kjv_verse, 'hebrew': h_verse, 'wordinfo': word_info}
 
-# print(KJV.get_verse("genesis", 1, 1))
-# print(OT.get_verse("genesis", 1, 1))
+app.post("/verses")
+def get_verses(book, chapter, verse):
+    print("hi")
 
-def compare(lemma):
-    strongs = json.load(open("Strongs_code_glossed.json", encoding="utf-8"))
-    return strongs.get(f"H{lemma}")
+app.post("/chapter")
+def get_chapter(book, chapter):
+    print("hi")
 
-def translate(book, chapter, verse):
-    tagged = OT_tagged.get_verse(book, chapter, verse)
-    output = []
-    split_lemmas = [int(x["lemma"].strip("abcdefghijklmnopqrstuvwxyz/ ")) for x in tagged]
-    for x in split_lemmas:
-        out = compare(x)
-        output.append(out)
-    for x in output:
-        print(x["short_gloss"])
+app.post("/chapters")
+def get_chapters(book, chapter):
+    print("hi")
 
-print(KJV.get_verse("genesis", 1, 1))
-print(OT.get_verse("genesis", 1, 1))
-translate("genesis", 1, 1)
+raw = get_verse('Ezra', 1, 2)
+payload = schema.VerseResponse.model_validate(raw)
+print(f"KJV: {payload.kjv.text}")
+print(f"Hebrew: {payload.hebrew.text}")
+for w in payload.wordinfo:
+    print(f"  {w.position}: {w.hebrew} ({w.transliteration}) - {w.gloss}")

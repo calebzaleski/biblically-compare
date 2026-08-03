@@ -1,37 +1,38 @@
-import json
+from sqlalchemy import Boolean, Column, ForeignKey, Integer, String, Text
+from sqlalchemy.orm import declarative_base
+
+Base = declarative_base()
 
 
-class Bible:
-    def __init__(self, filepath):
-        with open(filepath, encoding='utf-8') as f:
-            data = json.load(f)
+class Book(Base):
+    __tablename__ = 'books'
+    id = Column(Integer, primary_key=True)
+    name = Column(String(30), nullable=False, unique=True)
 
-        self.translation = data.get('translation', 'Unknown')
-        self.books = {}
 
-        for book in data['books']:
-            book_name = book['name'].lower()
-            self.books[book_name] = {}
+class Verse(Base):
+    __tablename__ = 'verses'
+    id = Column(Integer, primary_key=True)
+    book_id = Column(Integer, ForeignKey('books.id'), nullable=False)
+    chapter = Column(Integer, nullable=False)
+    verse = Column(Integer, nullable=False)
+    text = Column(Text)
+    verified = Column(Boolean)
 
-            for chapter_obj in book['chapters']:
-                chapter_num = chapter_obj['chapter']
-                self.books[book_name][chapter_num] = {}
 
-                for verse in chapter_obj['verses']:
-                    verse_num = verse['verse']
-                    if 'words' in verse:
-                        self.books[book_name][chapter_num][verse_num] = verse['words']
-                    else:
-                        self.books[book_name][chapter_num][verse_num] = verse['text']
-
-    def get_verse(self, book, chapter, verse):
-        """Get a verse by book, chapter, and verse number"""
-        return self.books[book.lower()][int(chapter)][int(verse)]
-
-    def get_chapter(self, book, chapter):
-        """Get all verses in a chapter"""
-        return self.books[book.lower()][int(chapter)]
-
-    def get_book(self, book):
-        """Get all chapters in a book"""
-        return self.books[book.lower()]
+class WordInfo(Base):
+    __tablename__ = 'word_info'
+    id = Column(Integer, primary_key=True)
+    verse_id = Column(Integer, ForeignKey('verses.id'), nullable=False)
+    position = Column(Integer, nullable=False)
+    hebrew = Column(String(30), nullable=False)
+    transliteration = Column(String(40))
+    gloss = Column(String(250))
+    parsing = Column(String(150))
+    morph = Column(String(30))
+    segmented = Column(String(30))
+    strongs = Column(String(6))
+    headword = Column(String(80))
+    pos = Column(String(120))
+    short_gloss = Column(String(150))
+    definition = Column(Text)
