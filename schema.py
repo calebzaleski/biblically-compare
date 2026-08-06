@@ -36,3 +36,19 @@ class VerseResponse(BaseModel):
     kjv: Optional[Verse] = None
     hebrew: Optional[Verse] = None
     wordinfo: list[WordInfo] = []
+
+
+class SearchResult(BaseModel):
+    id: int
+    book: str
+    chapter: int
+    verse: int
+    short_gloss: Optional[str] = None
+    gloss: Optional[str] = None
+    definition: Optional[str] = None
+    transliteration: Optional[str] = None
+
+
+class SearchResponse(BaseModel):
+    results: list[SearchResult]
+    occurred: int

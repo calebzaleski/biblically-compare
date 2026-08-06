@@ -1,16 +1,26 @@
 from sqlalchemy import create_engine, func
 from sqlalchemy.orm import sessionmaker
+import logging
+import evaluate
 from model import Book, Verse, WordInfo
 import fastapi
 import schema
+
+logger = logging.getLogger("server")
+logging.basicConfig(filename='main.log', level=logging.INFO)
+formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+ch = logging.StreamHandler()
+ch.setLevel(logging.INFO)
+ch.setFormatter(formatter)
+logger.addHandler(ch)
+
 
 kjv = sessionmaker(bind=create_engine('sqlite:///kjv.db'))()
 hebrew = sessionmaker(bind=create_engine('sqlite:///hebrew.db'))()
 
 app = fastapi.FastAPI()
 
-
-app.post("/verse", response_model=schema.VerseResponse)
+@app.post("/verse", response_model=schema.VerseResponse)
 def get_verse(book, chapter, verse):
     book = book.lower()
     kjv_verse = (kjv.query(Verse).join(Book).filter(func.lower(Book.name) == book, Verse.chapter == chapter, Verse.verse == verse).first())
@@ -18,21 +28,26 @@ def get_verse(book, chapter, verse):
     word_info = (hebrew.query(WordInfo).join(Verse, Verse.id == WordInfo.verse_id).join(Book, Book.id == Verse.book_id).filter(func.lower(Book.name) == book, Verse.chapter == chapter, Verse.verse == verse).filter(WordInfo.gloss.isnot(None)).filter(WordInfo.gloss != "-").order_by(WordInfo.position).all())
     return {'kjv': kjv_verse, 'hebrew': h_verse, 'wordinfo': word_info}
 
-app.post("/verses")
+@app.post("/search", response_model=schema.SearchResponse)
+def search(string):
+    response = evaluate.search_string(string)
+    logger.info("/search")
+    return response
+@app.post("/verses")
 def get_verses(book, chapter, verse):
     print("hi")
 
-app.post("/chapter")
+@app.post("/chapter")
 def get_chapter(book, chapter):
     print("hi")
 
-app.post("/chapters")
+@app.post("/chapters")
 def get_chapters(book, chapter):
     print("hi")
 
-raw = get_verse('Ezra', 1, 2)
-payload = schema.VerseResponse.model_validate(raw)
-print(f"KJV: {payload.kjv.text}")
-print(f"Hebrew: {payload.hebrew.text}")
-for w in payload.wordinfo:
-    print(f"  {w.position}: {w.hebrew} ({w.transliteration}) - {w.gloss}")
+# raw = get_verse('Ezra', 1, 2)
+# payload = schema.VerseResponse.model_validate(raw)
+# print(f"KJV: {payload.kjv.text}")
+# print(f"Hebrew: {payload.hebrew.text}")
+# for w in payload.wordinfo:
+#     print(f"  {w.position}: {w.hebrew} ({w.transliteration}) - {w.gloss}")
