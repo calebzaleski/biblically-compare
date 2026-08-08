@@ -37,6 +37,11 @@ class VerseResponse(BaseModel):
     hebrew: Optional[Verse] = None
     wordinfo: list[WordInfo] = []
 
+class VersesResponse(BaseModel):
+    kjv: list[Verse] = []
+    hebrew: list[Verse] = []
+    wordinfo: list[WordInfo] = []
+
 
 class SearchResult(BaseModel):
     id: int

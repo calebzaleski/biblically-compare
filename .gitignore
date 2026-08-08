@@ -2,3 +2,5 @@
 *.db
 __pycache__/
 *.log
+.DS_Store
+source/hebrew_final.json
