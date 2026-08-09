@@ -1,3 +1,4 @@
+import os
 import re
 
 import pandas as pd
@@ -5,7 +6,8 @@ from sqlalchemy import create_engine, text
 import schema
 from schema import SearchResponse
 
-engine = create_engine("sqlite:///hebrew.db")
+DATA_DIR = os.environ.get("DATA_DIR", ".")
+engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
 pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.width', None)
 
 # 877823dfa0638c1929d63cadcc8ec78458c25b22 esv api
