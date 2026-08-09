@@ -1,0 +1,5 @@
+/.env
+/hebrew.db
+/source/hebrew_final.json
+/kjv.db
+/main.log
