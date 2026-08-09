@@ -4,3 +4,5 @@ __pycache__/
 *.log
 .DS_Store
 source/hebrew_final.json
+.env
+.gitignore
