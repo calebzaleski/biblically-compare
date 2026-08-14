@@ -3,7 +3,6 @@ from sqlalchemy.orm import sessionmaker
 import logging
 import os
 import evaluate
-from model import Book, Verse, WordInfo
 import fastapi
 import schema
 import helper
@@ -23,14 +22,23 @@ hebrew = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "he
 
 app = fastapi.FastAPI(dependencies=[fastapi.Depends(helper.require_api_key)])
 
-@app.post("/search", response_model=schema.SearchResponse)
+@app.post("/search_def", response_model=schema.SearchResponse)
 def search(string):
     try:
-        response = evaluate.search_string(string)
-    except ValueError as e:
+        response = evaluate.search_def(string)
+    except Exception as e:
+        logger.error(e)
+        raise fastapi.HTTPException(status_code=400, detail=str(e))
+    logger.info(f"/search_def: {string}")
+    return response
+@app.post("/search_content", response_model=schema.ContentSearchResponse)
+def search_this(string):
+    try:
+        response = evaluate.search_content(string)
+    except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
-    logger.info(f"/search: {string}")
+    logger.info(f"/search_content: {string}")
     return response
 @app.post("/verse", response_model=schema.VerseResponse)
 def get_verse(book, chapter, verse):

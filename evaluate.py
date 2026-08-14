@@ -1,13 +1,12 @@
 import os
 import re
-
 import pandas as pd
 from sqlalchemy import create_engine, text
 import schema
-from schema import SearchResponse
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
+kjv_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'kjv.db')}")
 pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.width', None)
 
 # 877823dfa0638c1929d63cadcc8ec78458c25b22 esv api
@@ -16,7 +15,7 @@ pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.wi
 # # 'parsing', 'morph', 'segmented', 'strongs', 'headword', 'pos',
 # # 'short_gloss', 'definition'
 
-def search_string(search_term) -> SearchResponse:
+def search_def(search_term) -> schema.SearchResponse:
     df = pd.read_sql(text("""SELECT word_info.*, books.name AS book, verses.chapter AS chapter, verses.verse AS verse
                         FROM word_info
                                  JOIN verses ON word_info.verse_id = verses.id
@@ -32,8 +31,36 @@ def search_string(search_term) -> SearchResponse:
         results=[schema.SearchResult(**record) for record in records],
         occurred=len(filtered_df),
     )
+def search_content(search_term) -> schema.ContentSearchResponse:
+    kjv_df = pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
+                               verses.text AS kjv
+                        FROM verses
+                                 JOIN books ON verses.book_id = books.id
+                        WHERE verses.text LIKE :term"""),
+                          con=kjv_engine, params={"term": f"%{search_term}%"})
+    if len(kjv_df) > 10000:
+        raise ValueError("response is over 10,000 result rows.")
 
+    df = pd.read_sql(text("""SELECT word_info.short_gloss, word_info.gloss, books.name AS book,
+                               verses.chapter AS chapter, verses.verse AS verse
+                        FROM word_info
+                                 JOIN verses ON word_info.verse_id = verses.id
+                                 JOIN books ON verses.book_id = books.id"""),
+                      con=engine)
+    df = kjv_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
+    df = df.astype(object).where(pd.notnull(df), None)
 
+    results = []
+    for (book, chapter, verse, kjv), group in df.groupby(['book', 'chapter', 'verse', 'kjv'], sort=False):
+        word_info = group[['short_gloss', 'gloss']].to_dict(orient='records')
+        results.append(schema.ContentSearchResult(
+            book=book, chapter=chapter, verse=verse, kjv=kjv, word_info=word_info,
+        ))
+
+    return schema.ContentSearchResponse(
+        results=results,
+        occurred=len(kjv_df),
+    )
 
 # output = search_string("ruach")
 # print(output.results[104])

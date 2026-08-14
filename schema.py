@@ -47,8 +47,27 @@ class SearchResult(BaseModel):
     gloss: Optional[str] = None
     definition: Optional[str] = None
     transliteration: Optional[str] = None
+    kjv: Optional[str] = None
 
 
 class SearchResponse(BaseModel):
     results: list[SearchResult]
+    occurred: int
+
+
+class ContentWordInfo(BaseModel):
+    short_gloss: Optional[str] = None
+    gloss: Optional[str] = None
+
+
+class ContentSearchResult(BaseModel):
+    book: str
+    chapter: int
+    verse: int
+    kjv: Optional[str] = None
+    word_info: list[ContentWordInfo] = []
+
+
+class ContentSearchResponse(BaseModel):
+    results: list[ContentSearchResult]
     occurred: int
