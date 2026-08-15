@@ -3,27 +3,39 @@ import secrets
 import fastapi
 from sqlalchemy import func
 from dotenv import load_dotenv
-from model import Book, Verse, WordInfo
+from model import Book, Verse, WordInfo, GreekWordInfo
 
 load_dotenv()
 API_KEY = os.environ["API_KEY"]
 
+NT_BOOKS = {
+    "matthew", "mark", "luke", "john", "acts", "romans", "1 corinthians",
+    "2 corinthians", "galatians", "ephesians", "philippians", "colossians",
+    "1 thessalonians", "2 thessalonians", "1 timothy", "2 timothy", "titus",
+    "philemon", "hebrews", "james", "1 peter", "2 peter", "1 john", "2 john",
+    "3 john", "jude", "revelation",
+}
 
-def fetch_verse_data(kjv_session, hebrew_session, book, chapter, verse_s=None, verse_e=None):
+
+def fetch_verse_data(kjv_session, hebrew_session, greek_session, book, chapter, verse_s=None, verse_e=None):
     book = book.lower()
+    is_nt = book in NT_BOOKS
+    original_session = greek_session if is_nt else hebrew_session
+    word_info_cls = GreekWordInfo if is_nt else WordInfo
+
     filters = [func.lower(Book.name) == book, Verse.chapter == chapter]
     if verse_s is not None:
         filters.append(Verse.verse.between(verse_s, verse_e if verse_e is not None else verse_s))
 
     kjv_v = kjv_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
-    hebrew_v = hebrew_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
-    word_info = (hebrew_session.query(WordInfo)
-        .join(Verse, Verse.id == WordInfo.verse_id)
+    original_v = original_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
+    word_info = (original_session.query(word_info_cls)
+        .join(Verse, Verse.id == word_info_cls.verse_id)
         .join(Book, Book.id == Verse.book_id)
         .filter(*filters)
-        .order_by(WordInfo.position)
+        .order_by(word_info_cls.position)
         .all())
-    return kjv_v, hebrew_v, word_info
+    return kjv_v, original_v, word_info
 
 
 def build_verse_responses(kjv_v, hebrew_v, word_info):

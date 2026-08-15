@@ -19,6 +19,7 @@ logger.addHandler(ch)
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 kjv = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "kjv.db")}'))()
 hebrew = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "hebrew.db")}'))()
+greek = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "greek.db")}'))()
 
 app = fastapi.FastAPI(dependencies=[fastapi.Depends(helper.require_api_key)])
 
@@ -40,31 +41,25 @@ def search_this(string):
         raise fastapi.HTTPException(status_code=400,detail=str(e))
     logger.info(f"/search_content: {string}")
     return response
+# it would be nice to have a strict search as well.
 @app.post("/verse", response_model=schema.VerseResponse)
 def get_verse(book, chapter, verse):
-    kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, book, chapter, verse)
+    kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter, verse)
     responses = helper.build_verse_responses(kjv_v, hebrew_v, word_info)
     return responses[0] if responses else {'kjv': None, 'hebrew': None, 'wordinfo': []}
 
 @app.post("/verses", response_model=list[schema.VerseResponse])
 def get_verses(book, chapter, verse_s, verse_e):
     try:
-        kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, book, chapter, verse_s, verse_e)
+        kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter, verse_s, verse_e)
         return helper.build_verse_responses(kjv_v, hebrew_v, word_info)
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
 @app.post("/chapter", response_model=list[schema.VerseResponse])
 def get_chapter(book, chapter):
-    kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, book, chapter)
+    kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter)
     return helper.build_verse_responses(kjv_v, hebrew_v, word_info)
 
 
-
-# raw = get_verse('Ezra', 1, 2)
-# payload = schema.VerseResponse.model_validate(raw)
-# print(f"KJV: {payload.kjv.text}")
-# print(f"Hebrew: {payload.hebrew.text}")
-# for w in payload.wordinfo:
-#     print(f"  {w.position}: {w.hebrew} ({w.transliteration}) - {w.gloss}")
 

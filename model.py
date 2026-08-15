@@ -36,3 +36,32 @@ class WordInfo(Base):
     pos = Column(String(120))
     short_gloss = Column(String(150))
     definition = Column(Text)
+
+
+# greek.db's word_info table is identical in shape except for its word-text
+# column ('greek' instead of 'hebrew'), so it needs its own metadata/Base to
+# avoid colliding with WordInfo above. The `hebrew` property lets it stand in
+# for WordInfo wherever schema.WordInfo (which has a `hebrew` field) is used.
+GreekBase = declarative_base()
+
+
+class GreekWordInfo(GreekBase):
+    __tablename__ = 'word_info'
+    id = Column(Integer, primary_key=True)
+    verse_id = Column(Integer, ForeignKey('verses.id'), nullable=False)
+    position = Column(Integer, nullable=False)
+    greek = Column(String(30), nullable=False)
+    transliteration = Column(String(40))
+    gloss = Column(String(250))
+    parsing = Column(String(150))
+    morph = Column(String(30))
+    segmented = Column(String(30))
+    strongs = Column(String(6))
+    headword = Column(String(80))
+    pos = Column(String(120))
+    short_gloss = Column(String(150))
+    definition = Column(Text)
+
+    @property
+    def hebrew(self):
+        return self.greek
