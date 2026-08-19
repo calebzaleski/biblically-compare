@@ -71,3 +71,4 @@ class ContentSearchResult(BaseModel):
 class ContentSearchResponse(BaseModel):
     results: list[ContentSearchResult]
     occurred: int
+    in_verses: int

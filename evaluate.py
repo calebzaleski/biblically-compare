@@ -5,7 +5,7 @@ from sqlalchemy import create_engine, text
 import schema
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
-engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
+hebrew_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
 greek_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'greek.db')}")
 kjv_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'kjv.db')}")
 pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.width', None)
@@ -24,7 +24,7 @@ def search_def(search_term) -> schema.SearchResponse:
                         WHERE gloss LIKE :term OR short_gloss LIKE :term OR definition LIKE :term""")
     params = {"term": f"%{search_term}%"}
     df = pd.concat([
-        pd.read_sql(query, con=engine, params=params),
+        pd.read_sql(query, con=hebrew_engine, params=params),
         pd.read_sql(query, con=greek_engine, params=params),
     ], ignore_index=True)
     filtered_df = df[df['definition'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
@@ -36,7 +36,7 @@ def search_def(search_term) -> schema.SearchResponse:
         results=[schema.SearchResult(**record) for record in records],
         occurred=len(filtered_df),
     )
-def search_content(search_term) -> schema.ContentSearchResponse:
+def search_content_loose(search_term) -> schema.ContentSearchResponse:
     kjv_df = pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
                                verses.text AS kjv
                         FROM verses
@@ -52,7 +52,7 @@ def search_content(search_term) -> schema.ContentSearchResponse:
                                  JOIN verses ON word_info.verse_id = verses.id
                                  JOIN books ON verses.book_id = books.id""")
     df = pd.concat([
-        pd.read_sql(word_info_query, con=engine),
+        pd.read_sql(word_info_query, con=hebrew_engine),
         pd.read_sql(word_info_query, con=greek_engine),
     ], ignore_index=True)
     df = kjv_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
@@ -67,7 +67,44 @@ def search_content(search_term) -> schema.ContentSearchResponse:
 
     return schema.ContentSearchResponse(
         results=results,
-        occurred=len(kjv_df),
+        occurred=int(kjv_df['kjv'].str.count(re.escape(search_term), flags=re.IGNORECASE).sum()),
+        in_verses=len(kjv_df),
+    )
+
+def search_content_strict(search_term) -> schema.ContentSearchResponse:
+    kjv_df = pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
+                               verses.text AS kjv
+                        FROM verses
+                                 JOIN books ON verses.book_id = books.id
+                        WHERE verses.text LIKE :term"""),
+                          con=kjv_engine, params={"term": f"%{search_term}%"})
+    kjv_df = kjv_df[kjv_df['kjv'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
+    if len(kjv_df) > 10000:
+        raise ValueError("response is over 10,000 result rows.")
+
+    word_info_query = text("""SELECT word_info.short_gloss, word_info.gloss, books.name AS book,
+                               verses.chapter AS chapter, verses.verse AS verse
+                        FROM word_info
+                                 JOIN verses ON word_info.verse_id = verses.id
+                                 JOIN books ON verses.book_id = books.id""")
+    df = pd.concat([
+        pd.read_sql(word_info_query, con=hebrew_engine),
+        pd.read_sql(word_info_query, con=greek_engine),
+    ], ignore_index=True)
+    df = kjv_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
+    df = df.astype(object).where(pd.notnull(df), None)
+
+    results = []
+    for (book, chapter, verse, kjv), group in df.groupby(['book', 'chapter', 'verse', 'kjv'], sort=False):
+        word_info = group[['short_gloss', 'gloss']].to_dict(orient='records')
+        results.append(schema.ContentSearchResult(
+            book=book, chapter=chapter, verse=verse, kjv=kjv, word_info=word_info,
+        ))
+
+    return schema.ContentSearchResponse(
+        results=results,
+        occurred=int(kjv_df['kjv'].str.count(rf'\b{re.escape(search_term)}\b', flags=re.IGNORECASE).sum()),
+        in_verses=len(kjv_df),
     )
 
 # output = search_string("ruach")

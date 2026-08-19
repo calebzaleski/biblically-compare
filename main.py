@@ -33,16 +33,28 @@ def search(string):
         raise fastapi.HTTPException(status_code=400, detail=str(e))
     logger.info(f"/search_def: {string}")
     return response
-@app.post("/search_content", response_model=schema.ContentSearchResponse)
+
+@app.post("/search_content_strict", response_model=schema.ContentSearchResponse)
 def search_this(string):
     try:
-        response = evaluate.search_content(string)
+        response = evaluate.search_content_strict(string)
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
-    logger.info(f"/search_content: {string}")
+    logger.info(f"/search_content_strict: {string}")
     return response
-# it would be nice to have a strict search as well.
+
+
+@app.post("/search_content_loose", response_model=schema.ContentSearchResponse)
+def search_this(string):
+    try:
+        response = evaluate.search_content_loose(string)
+    except Exception as e:
+        logger.error(e)
+        raise fastapi.HTTPException(status_code=400,detail=str(e))
+    logger.info(f"/search_content_loose: {string}")
+    return response
+
 @app.post("/verse", response_model=schema.VerseResponse)
 def get_verse(book, chapter, verse):
     kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter, verse)
@@ -57,6 +69,7 @@ def get_verses(book, chapter, verse_s, verse_e):
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
+
 @app.post("/chapter", response_model=list[schema.VerseResponse])
 def get_chapter(book, chapter):
     kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter)
