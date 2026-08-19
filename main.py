@@ -6,6 +6,7 @@ import evaluate
 import fastapi
 import schema
 import helper
+import quiz
 
 # fastapi dev main.py
 logger = logging.getLogger("server")
@@ -61,5 +62,9 @@ def get_chapter(book, chapter):
     kjv_v, hebrew_v, word_info = helper.fetch_verse_data(kjv, hebrew, greek, book, chapter)
     return helper.build_verse_responses(kjv_v, hebrew_v, word_info)
 
+@app.post("/quiz")
+def get_quiz():
+    payload = quiz.autor_quiz()
+    return payload
 
 
