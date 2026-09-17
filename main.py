@@ -23,6 +23,8 @@ hebrew = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "he
 greek = sessionmaker(bind=create_engine(f'sqlite:///{os.path.join(DATA_DIR, "greek.db")}'))()
 
 app = fastapi.FastAPI(dependencies=[fastapi.Depends(helper.require_api_key)])
+app = FastAPI(docs_url=None, redoc_url=None)
+
 
 @app.post("/search_def", response_model=schema.SearchResponse)
 def search(string):

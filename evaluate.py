@@ -107,6 +107,5 @@ def search_content_strict(search_term) -> schema.ContentSearchResponse:
         in_verses=len(kjv_df),
     )
 
-# output = search_string("ruach")
-# print(output.results[104])
+
 
