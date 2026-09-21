@@ -17,7 +17,7 @@ NT_BOOKS = {
 }
 
 
-def fetch_verse_data(kjv_session, hebrew_session, greek_session, book, chapter, verse_s=None, verse_e=None):
+def fetch_verse_data(translation_session, hebrew_session, greek_session, book, chapter, verse_s=None, verse_e=None):
     book = book.lower()
     is_nt = book in NT_BOOKS
     original_session = greek_session if is_nt else hebrew_session
@@ -27,7 +27,7 @@ def fetch_verse_data(kjv_session, hebrew_session, greek_session, book, chapter, 
     if verse_s is not None:
         filters.append(Verse.verse.between(verse_s, verse_e if verse_e is not None else verse_s))
 
-    kjv_v = kjv_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
+    translation_v = translation_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
     original_v = original_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
     word_info = (original_session.query(word_info_cls)
         .join(Verse, Verse.id == word_info_cls.verse_id)
@@ -35,10 +35,10 @@ def fetch_verse_data(kjv_session, hebrew_session, greek_session, book, chapter, 
         .filter(*filters)
         .order_by(word_info_cls.position)
         .all())
-    return kjv_v, original_v, word_info
+    return translation_v, original_v, word_info
 
 
-def build_verse_responses(kjv_v, hebrew_v, word_info):
+def build_verse_responses(translation_v, hebrew_v, word_info, translation):
     hebrew_by_verse = {v.verse: v for v in hebrew_v}
     word_info_by_verse_id = {}
 
@@ -47,10 +47,10 @@ def build_verse_responses(kjv_v, hebrew_v, word_info):
 
     result = []
 
-    for kjv_verse in kjv_v:
-        h_verse = hebrew_by_verse.get(kjv_verse.verse)
+    for text_verse in translation_v:
+        h_verse = hebrew_by_verse.get(text_verse.verse)
         wi_list = word_info_by_verse_id.get(h_verse.id, []) if h_verse else []
-        result.append({'kjv': kjv_verse, 'hebrew': h_verse, 'wordinfo': wi_list})
+        result.append({'text': text_verse, 'translation': translation, 'hebrew': h_verse, 'wordinfo': wi_list})
 
     return result
 

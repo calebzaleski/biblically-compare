@@ -33,7 +33,8 @@ class Verse(BaseModel):
 
 
 class VerseResponse(BaseModel):
-    kjv: Optional[Verse] = None
+    text: Optional[Verse] = None
+    translation: Optional[str] = None
     hebrew: Optional[Verse] = None
     wordinfo: list[WordInfo] = []
 
@@ -47,7 +48,7 @@ class SearchResult(BaseModel):
     gloss: Optional[str] = None
     definition: Optional[str] = None
     transliteration: Optional[str] = None
-    kjv: Optional[str] = None
+    text: Optional[str] = None
 
 
 class SearchResponse(BaseModel):
@@ -64,7 +65,8 @@ class ContentSearchResult(BaseModel):
     book: str
     chapter: int
     verse: int
-    kjv: Optional[str] = None
+    text: Optional[str] = None
+    translation: Optional[str] = None
     word_info: list[ContentWordInfo] = []
 
 
@@ -72,3 +74,8 @@ class ContentSearchResponse(BaseModel):
     results: list[ContentSearchResult]
     occurred: int
     in_verses: int
+
+
+class TranslationInfo(BaseModel):
+    code: str
+    label: str
