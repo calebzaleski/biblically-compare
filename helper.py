@@ -38,8 +38,8 @@ def fetch_verse_data(translation_session, hebrew_session, greek_session, book, c
     return translation_v, original_v, word_info
 
 
-def build_verse_responses(translation_v, hebrew_v, word_info, translation):
-    hebrew_by_verse = {v.verse: v for v in hebrew_v}
+def build_verse_responses(translation_v, original_v, word_info, translation):
+    original_by_verse = {v.verse: v for v in original_v}
     word_info_by_verse_id = {}
 
     for wi in word_info:
@@ -48,9 +48,9 @@ def build_verse_responses(translation_v, hebrew_v, word_info, translation):
     result = []
 
     for text_verse in translation_v:
-        h_verse = hebrew_by_verse.get(text_verse.verse)
+        h_verse = original_by_verse.get(text_verse.verse)
         wi_list = word_info_by_verse_id.get(h_verse.id, []) if h_verse else []
-        result.append({'text': text_verse, 'translation': translation, 'hebrew': h_verse, 'wordinfo': wi_list})
+        result.append({'text': text_verse, 'translation': translation, 'original': h_verse, 'wordinfo': wi_list})
 
     return result
 

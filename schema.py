@@ -8,7 +8,7 @@ class WordInfo(BaseModel):
     id: int
     verse_id: int
     position: int
-    hebrew: str
+    original: str
     transliteration: Optional[str] = None
     gloss: Optional[str] = None
     parsing: Optional[str] = None
@@ -35,7 +35,7 @@ class Verse(BaseModel):
 class VerseResponse(BaseModel):
     text: Optional[Verse] = None
     translation: Optional[str] = None
-    hebrew: Optional[Verse] = None
+    original: Optional[Verse] = None
     wordinfo: list[WordInfo] = []
 
 

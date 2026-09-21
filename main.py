@@ -72,16 +72,16 @@ def search_this(string, translation="kjv"):
 @app.post("/verse", response_model=schema.VerseResponse)
 def get_verse(book, chapter, verse, translation="kjv"):
     entry = resolve_translation(translation)
-    translation_v, hebrew_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter, verse)
-    responses = helper.build_verse_responses(translation_v, hebrew_v, word_info, translation.lower())
-    return responses[0] if responses else {'text': None, 'translation': translation.lower(), 'hebrew': None, 'wordinfo': []}
+    translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter, verse)
+    responses = helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
+    return responses[0] if responses else {'text': None, 'translation': translation.lower(), 'original': None, 'wordinfo': []}
 
 @app.post("/verses", response_model=list[schema.VerseResponse])
 def get_verses(book, chapter, verse_s, verse_e, translation="kjv"):
     try:
         entry = resolve_translation(translation)
-        translation_v, hebrew_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter, verse_s, verse_e)
-        return helper.build_verse_responses(translation_v, hebrew_v, word_info, translation.lower())
+        translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter, verse_s, verse_e)
+        return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
     except fastapi.HTTPException:
         raise
     except Exception as e:
@@ -91,8 +91,8 @@ def get_verses(book, chapter, verse_s, verse_e, translation="kjv"):
 @app.post("/chapter", response_model=list[schema.VerseResponse])
 def get_chapter(book, chapter, translation="kjv"):
     entry = resolve_translation(translation)
-    translation_v, hebrew_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter)
-    return helper.build_verse_responses(translation_v, hebrew_v, word_info, translation.lower())
+    translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter)
+    return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
 
 @app.post("/translations", response_model=list[schema.TranslationInfo])
 def get_translations():

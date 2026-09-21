@@ -25,7 +25,7 @@ class WordInfo(Base):
     id = Column(Integer, primary_key=True)
     verse_id = Column(Integer, ForeignKey('verses.id'), nullable=False)
     position = Column(Integer, nullable=False)
-    hebrew = Column(String(30), nullable=False)
+    original = Column('hebrew', String(30), nullable=False)
     transliteration = Column(String(40))
     gloss = Column(String(250))
     parsing = Column(String(150))
@@ -40,8 +40,8 @@ class WordInfo(Base):
 
 # greek.db's word_info table is identical in shape except for its word-text
 # column ('greek' instead of 'hebrew'), so it needs its own metadata/Base to
-# avoid colliding with WordInfo above. The `hebrew` property lets it stand in
-# for WordInfo wherever schema.WordInfo (which has a `hebrew` field) is used.
+# avoid colliding with WordInfo above. The `original` property lets it stand in
+# for WordInfo wherever schema.WordInfo (which has an `original` field) is used.
 GreekBase = declarative_base()
 
 
@@ -63,5 +63,5 @@ class GreekWordInfo(GreekBase):
     definition = Column(Text)
 
     @property
-    def hebrew(self):
+    def original(self):
         return self.greek
