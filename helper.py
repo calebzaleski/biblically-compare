@@ -27,7 +27,12 @@ def fetch_verse_data(translation_session, hebrew_session, greek_session, book, c
     if verse_s is not None:
         filters.append(Verse.verse.between(verse_s, verse_e if verse_e is not None else verse_s))
 
-    translation_v = translation_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
+
+    if translation_session is not None:
+        translation_v = translation_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
+    else:
+        translation_v = []
+
     original_v = original_session.query(Verse).join(Book).filter(*filters).order_by(Verse.verse).all()
     word_info = (original_session.query(word_info_cls)
         .join(Verse, Verse.id == word_info_cls.verse_id)

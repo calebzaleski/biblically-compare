@@ -90,9 +90,15 @@ def get_verses(book, chapter, verse_s, verse_e, translation="kjv"):
 
 @app.post("/chapter", response_model=list[schema.VerseResponse])
 def get_chapter(book, chapter, translation="kjv"):
-    entry = resolve_translation(translation)
-    translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter)
-    return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
+    match translation.lower():
+        case "kjv":
+            entry = resolve_translation(translation)
+            translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter)
+            return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
+        case "esv":
+            translation_v, original_v, word_info = helper.fetch_verse_data(None, hebrew, greek, book, chapter)
+            return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
+
 
 @app.post("/translations", response_model=list[schema.TranslationInfo])
 def get_translations():
