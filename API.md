@@ -1,0 +1,216 @@
+# biblically-compare API
+
+FastAPI app in `main.py`. Run locally with `fastapi dev main.py`.
+Response shapes are Pydantic models in `schema.py`; DB tables are SQLAlchemy models in `model.py`.
+
+## Conventions
+
+- **Every endpoint is `POST`** and takes its inputs as **query parameters** (not a JSON body).
+  Example: `POST /verse?book=genesis&chapter=1&verse=1&translation=kjv`
+- **Auth:** every request needs header `x-api-key: <API_KEY>` (value from `.env`, checked in `helper.require_api_key`). Wrong/missing key → `401 {"detail": "Invalid API key"}` / `422`.
+- **`book`** is the full English book name, case-insensitive (`genesis`, `1 corinthians`, `song of solomon`). It is matched against `books.name`.
+- **`translation`** defaults to `kjv`. Supported codes come from `TRANSLATIONS` in `translations.py` (see `/translations`).
+  Unsupported code → `400 {"detail": {"error_code": "TRANSLATION_NOT_SUPPORTED", "translation": "<code>"}}`.
+- Old Testament books pull originals/word info from `hebrew.db`; books in `helper.NT_BOOKS` from `greek.db`.
+- Other errors → `400 {"detail": "<message>"}`. Searches with more than 10,000 matching rows raise this.
+
+---
+
+## Endpoints
+
+### `POST /verse`
+One verse.
+
+| Param | Type | Required |
+|---|---|---|
+| `book` | str | yes |
+| `chapter` | int | yes |
+| `verse` | int | yes |
+| `translation` | str | no (`kjv`) |
+
+**Returns:** `VerseResponse`. When nothing is found:
+`{"text": null, "translation": "<code>", "original": null, "wordinfo": []}`
+
+### `POST /verses`
+A verse range within **one chapter** (inclusive).
+
+| Param | Type | Required |
+|---|---|---|
+| `book` | str | yes |
+| `chapter` | int | yes |
+| `verse_s` | int | yes (start) |
+| `verse_e` | int | yes (end) |
+| `translation` | str | no (`kjv`) |
+
+**Returns:** `list[VerseResponse]`, ordered by verse. `[]` if nothing matches.
+
+### `POST /chapter`
+A whole chapter.
+
+| Param | Type | Required |
+|---|---|---|
+| `book` | str | yes |
+| `chapter` | int | yes |
+| `translation` | str | no (`kjv`) |
+
+**Returns:** `list[VerseResponse]`, ordered by verse.
+Supports `kjv` and `esv`. For `esv`, `text.id` and `text.book_id` are `null` (see "ESV status" below).
+Any other `translation` currently returns `null` → 500 (no `case _` yet).
+
+### `POST /search_def`
+Search Hebrew + Greek word definitions (`gloss`, `short_gloss`, `definition`); whole-word match on `definition`.
+
+| Param | Type | Required |
+|---|---|---|
+| `string` | str | yes |
+
+**Returns:** `SearchResponse`
+
+### `POST /search_content_strict`
+Search translation text, whole-word match (`"word"` matches `word` but not `words`).
+
+### `POST /search_content_loose`
+Search translation text, substring match (`"word"` also matches `words`, `sword`).
+
+Both content searches take:
+
+| Param | Type | Required |
+|---|---|---|
+| `string` | str | yes |
+| `translation` | str | no (`kjv`) |
+
+**Returns:** `ContentSearchResponse`. Requires the translation to have a DB `engine`.
+
+### `POST /translations`
+No params. **Returns:** `list[TranslationInfo]`, e.g. `[{"code": "kjv", "label": "King James Version"}]`
+
+### `POST /quiz`
+No params. **Returns:** one random book (not a schema model):
+`{"book": "Genesis", "testament": "OT", "author": "Moses"}`
+
+---
+
+## Response schemas (`schema.py`)
+
+### `Verse`
+A single verse row: a translation verse, or the Hebrew/Greek original.
+
+| Field | Type | Notes |
+|---|---|---|
+| `id` | int \| null | Row id in that DB. `null` for API-backed translations (ESV) |
+| `book_id` | int \| null | `books.id` in that DB. `null` for API-backed translations (ESV) |
+| `chapter` | int | required |
+| `verse` | int | required. Used to pair a translation verse with its original |
+| `text` | str \| null | verse text |
+| `verified` | bool \| null | |
+
+### `WordInfo`
+One original-language word in a verse.
+
+| Field | Type |
+|---|---|
+| `id` | int |
+| `verse_id` | int (→ `Verse.id` in hebrew/greek DB) |
+| `position` | int (word order in verse) |
+| `original` | str (Hebrew or Greek word) |
+| `transliteration`, `gloss`, `parsing`, `morph`, `segmented`, `strongs`, `headword`, `pos`, `short_gloss`, `definition` | str \| null |
+
+### `VerseResponse`
+What `/verse`, `/verses`, `/chapter` return (per verse).
+
+```json
+{
+  "text":        { Verse, translation },
+  "translation": "kjv",
+  "original":    { Verse, hebrew/greek } | null,
+  "wordinfo":    [ WordInfo, ... ]
+}
+```
+
+### `SearchResponse` / `SearchResult`
+```json
+{
+  "results": [
+    {"id": 1, "book": "Genesis", "chapter": 1, "verse": 1,
+     "short_gloss": "...", "gloss": "...", "definition": "...", "transliteration": "...", "text": null}
+  ],
+  "occurred": 1
+}
+```
+`occurred` = number of matching words.
+
+### `ContentSearchResponse` / `ContentSearchResult`
+```json
+{
+  "results": [
+    {"book": "Genesis", "chapter": 1, "verse": 1, "text": "In the beginning...", "translation": "kjv",
+     "word_info": [{"short_gloss": "...", "gloss": "..."}]}
+  ],
+  "occurred": 3,
+  "in_verses": 2
+}
+```
+`occurred` = total times the term appears; `in_verses` = number of verses containing it.
+
+### `TranslationInfo`
+`{"code": "kjv", "label": "King James Version"}`
+
+---
+
+## Internal contract: adding a translation
+
+`/verse`, `/verses`, `/chapter` all go through:
+
+1. `translations.resolve(code)` → `{"label", "engine", "session"}`
+2. `helper.fetch_verse_data(session, hebrew, greek, book, chapter, verse_s=None, verse_e=None)`
+   → `(translation_v, original_v, word_info)`
+3. `helper.build_verse_responses(translation_v, original_v, word_info, code)` → `list[VerseResponse]` dicts
+
+A new translation only has to supply **`translation_v`**: a list, ordered by verse, of objects with
+at least `.verse`, `.chapter` and `.text` attributes (`id`, `book_id`, `verified` are optional).
+SQLAlchemy rows, `schema.Verse` instances and `types.SimpleNamespace` objects all work, because
+`build_verse_responses` only reads attributes. Pairing with the original is done on `.verse`.
+
+- DB-backed translation (KJV): `session` is a SQLAlchemy session over a DB with the `books`/`verses` tables from `model.py`.
+- API-backed translation (ESV): no DB. Pass `None` as the session to `fetch_verse_data` (it then
+  returns `[]` for `translation_v`; ignore it) and build `translation_v` yourself from the API response.
+
+## ESV status (work in progress)
+
+- Source: ESV API `GET https://api.esv.org/v3/passage/text/`, header `Authorization: Token <ESV_KEY>`.
+  Docs: https://api.esv.org/docs/passage-text/
+- Request params used (`esv.get_esv`): `q` (`"Genesis 1"` or `"Genesis 1:1-5"`),
+  `include-verse-numbers` (from the `verse_numbers` arg, default `false`; `get_chapter` passes `true`),
+  `indent-paragraphs=0`, and `false` for `include-headings`, `include-footnotes`,
+  `include-short-copyright`, `include-passage-references`, `include-first-verse-numbers`
+  (verse 1 still gets its `[1]` marker when `include-verse-numbers=true`).
+- Response: `passages[0]` is one string with `[n]` markers before each verse, e.g.
+  `"[1] In the beginning, ... [2] The earth was ...\n\n[3] And God said, ..."`.
+  Paragraph breaks (`\n\n`) come from the ESV and cannot be turned off by a param.
+- Splitting on `[n]` only works within one chapter; cross-chapter ranges would mislabel chapters.
+- Wired up: `/chapter?translation=esv`. Not yet: `/verse`, `/verses` (their `esv.get_verse` /
+  `get_verses` still return a plain string), and `esv` is not in `translations.TRANSLATIONS`.
+- ESV has no DB, so the content-search endpoints can't search it.
+- Key lives in `.env` as `ESV_KEY` (the app won't start without it).
+
+### How `esv.get_chapter` turns the text into verses
+
+```python
+parts = re.split(r'\[(\d+)\]', text)[1:]
+return [SimpleNamespace(verse=int(n), chapter=int(chapter), text=t.strip())
+        for n, t in zip(parts[::2], parts[1::2])]
+```
+
+1. **Split on the markers.** `re.split` with a capture group `( )` keeps the numbers, so the
+   numbers and texts take turns in one list. `[1:]` drops the empty string before the first `[1]`:
+   `['1', 'Now there was...', '2', 'This man came...', '3', 'Jesus answered...']`
+2. **Make two lines.** `parts[::2]` = every other item starting at the 1st → the numbers
+   `['1', '2', '3']`. `parts[1::2]` = every other item starting at the 2nd → the texts.
+3. **Pair them with `zip`.** `zip` walks both lists together, first with first, second with second:
+   `('1', 'Now there...'), ('2', 'This man...'), ('3', 'Jesus answered...')`.
+4. **Wrap each pair in a `SimpleNamespace`.** It's an object you read with dot access
+   (`v.verse`, `v.text`), the same way you read a SQLAlchemy row. So `build_verse_responses`,
+   which only reads `.verse` to find the matching Greek/Hebrew verse, treats ESV verses exactly
+   like KJV rows.
+5. **Schema.** ESV verses have no DB `id`/`book_id`, which is why those fields on `schema.Verse`
+   are optional.

@@ -9,6 +9,7 @@ import schema
 import helper
 import quiz
 import translations
+import esv
 
 # fastapi dev main.py
 logger = logging.getLogger("server")
@@ -96,7 +97,8 @@ def get_chapter(book, chapter, translation="kjv"):
             translation_v, original_v, word_info = helper.fetch_verse_data(entry["session"], hebrew, greek, book, chapter)
             return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
         case "esv":
-            translation_v, original_v, word_info = helper.fetch_verse_data(None, hebrew, greek, book, chapter)
+            translation_v = esv.get_chapter(book, chapter)
+            x, original_v, word_info = helper.fetch_verse_data(None, hebrew, greek, book, chapter)
             return helper.build_verse_responses(translation_v, original_v, word_info, translation.lower())
 
 
