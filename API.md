@@ -30,6 +30,7 @@ One verse.
 
 **Returns:** `VerseResponse`. When nothing is found:
 `{"text": null, "translation": "<code>", "original": null, "wordinfo": []}`
+Supports `kjv` and `esv`.
 
 ### `POST /verses`
 A verse range within **one chapter** (inclusive).
@@ -43,6 +44,7 @@ A verse range within **one chapter** (inclusive).
 | `translation` | str | no (`kjv`) |
 
 **Returns:** `list[VerseResponse]`, ordered by verse. `[]` if nothing matches.
+Supports `kjv` and `esv`.
 
 ### `POST /chapter`
 A whole chapter.
@@ -55,7 +57,7 @@ A whole chapter.
 
 **Returns:** `list[VerseResponse]`, ordered by verse.
 Supports `kjv` and `esv`. For `esv`, `text.id` and `text.book_id` are `null` (see "ESV status" below).
-Any other `translation` currently returns `null` → 500 (no `case _` yet).
+Any other `translation` goes through `resolve_translation` (unsupported → `TRANSLATION_NOT_SUPPORTED`).
 
 ### `POST /search_def`
 Search Hebrew + Greek word definitions (`gloss`, `short_gloss`, `definition`); whole-word match on `definition`.
@@ -180,24 +182,25 @@ SQLAlchemy rows, `schema.Verse` instances and `types.SimpleNamespace` objects al
 - Source: ESV API `GET https://api.esv.org/v3/passage/text/`, header `Authorization: Token <ESV_KEY>`.
   Docs: https://api.esv.org/docs/passage-text/
 - Request params used (`esv.get_esv`): `q` (`"Genesis 1"` or `"Genesis 1:1-5"`),
-  `include-verse-numbers` (from the `verse_numbers` arg, default `false`; `get_chapter` passes `true`),
+  `include-verse-numbers=true`, `include-first-verse-numbers=true` (so verse 1 gets its `[1]` marker),
   `indent-paragraphs=0`, and `false` for `include-headings`, `include-footnotes`,
-  `include-short-copyright`, `include-passage-references`, `include-first-verse-numbers`
-  (verse 1 still gets its `[1]` marker when `include-verse-numbers=true`).
+  `include-short-copyright`, `include-passage-references`.
 - Response: `passages[0]` is one string with `[n]` markers before each verse, e.g.
   `"[1] In the beginning, ... [2] The earth was ...\n\n[3] And God said, ..."`.
   Paragraph breaks (`\n\n`) come from the ESV and cannot be turned off by a param.
 - Splitting on `[n]` only works within one chapter; cross-chapter ranges would mislabel chapters.
-- Wired up: `/chapter?translation=esv`. Not yet: `/verse`, `/verses` (their `esv.get_verse` /
-  `get_verses` still return a plain string), and `esv` is not in `translations.TRANSLATIONS`.
+- Wired up: `/verse`, `/verses`, `/chapter` with `translation=esv` (shared `helper.load_passage`).
+  `esv` is not in `translations.TRANSLATIONS`, so `/search_content_*` return `TRANSLATION_NOT_SUPPORTED` for it.
+- `esv.get_esv` always returns `list[schema.Verse]`; `get_verse`, `get_verses`, `get_chapter` are thin wrappers.
+  It raises on an HTTP error or empty passage; the endpoints turn that into a generic 400.
 - ESV has no DB, so the content-search endpoints can't search it.
 - Key lives in `.env` as `ESV_KEY` (the app won't start without it).
 
-### How `esv.get_chapter` turns the text into verses
+### How `esv.get_esv` turns the text into verses
 
 ```python
-parts = re.split(r'\[(\d+)\]', text)[1:]
-return [SimpleNamespace(verse=int(n), chapter=int(chapter), text=t.strip())
+parts = re.split(r'\[(\d+)\]', passages[0])[1:]
+return [schema.Verse(chapter=int(chapter), verse=int(n), text=t.strip())
         for n, t in zip(parts[::2], parts[1::2])]
 ```
 
@@ -208,7 +211,7 @@ return [SimpleNamespace(verse=int(n), chapter=int(chapter), text=t.strip())
    `['1', '2', '3']`. `parts[1::2]` = every other item starting at the 2nd → the texts.
 3. **Pair them with `zip`.** `zip` walks both lists together, first with first, second with second:
    `('1', 'Now there...'), ('2', 'This man...'), ('3', 'Jesus answered...')`.
-4. **Wrap each pair in a `SimpleNamespace`.** It's an object you read with dot access
+4. **Wrap each pair in a `schema.Verse`.** You read it with dot access
    (`v.verse`, `v.text`), the same way you read a SQLAlchemy row. So `build_verse_responses`,
    which only reads `.verse` to find the matching Greek/Hebrew verse, treats ESV verses exactly
    like KJV rows.
