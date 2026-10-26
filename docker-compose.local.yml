@@ -1,0 +1,24 @@
+# Run the API locally in Docker, same image as prod (Dockerfile):
+#   docker compose -f docker-compose.local.yml up --build
+# Then: http://localhost:3030  (send the x-api-key header from .env)
+# http://192.168.1.177:3030
+# Like prod, the dbs aren't baked into the image: the local hebrew/greek/kjv.db are mounted
+# into /app/data (DATA_DIR), the same path Coolify mounts on the server.
+services:
+  api:
+    build:
+      context: .
+      args:  # the Dockerfile runs pytest at build time, which needs these
+        ESV_KEY: ${ESV_KEY}
+        API_KEY: ${API_KEY}
+    ports:
+      - "3030:8005"  # same mapping as Coolify; reachable on the LAN at http://<mac-ip>:3030
+    env_file: .env
+    volumes:
+      - ./hebrew.db:/app/data/hebrew.db:ro
+      - ./greek.db:/app/data/greek.db:ro
+      - ./kjv.db:/app/data/kjv.db:ro
+
+
+
+

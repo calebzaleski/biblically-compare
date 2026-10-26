@@ -9,6 +9,8 @@ Response shapes are Pydantic models in `schema.py`; DB tables are SQLAlchemy mod
   Example: `POST /verse?book=genesis&chapter=1&verse=1&translation=kjv`
 - **Auth:** every request needs header `x-api-key: <API_KEY>` (value from `.env`, checked in `helper.require_api_key`). Wrong/missing key → `401 {"detail": "Invalid API key"}` / `422`.
 - **`book`** is the full English book name, case-insensitive (`genesis`, `1 corinthians`, `song of solomon`). It is matched against `books.name`.
+  `psalm` and `psalms` both work: hebrew.db (and the ESV API) say `Psalm`, kjv.db says `Psalms`.
+  The dbs are left as-is; `helper.BOOK_NAME_FIXES` bridges them and responses always say `Psalms`.
 - **`translation`** defaults to `kjv`. Supported codes come from `TRANSLATIONS` in `translations.py` (see `/translations`).
   Unsupported code → `400 {"detail": {"error_code": "TRANSLATION_NOT_SUPPORTED", "translation": "<code>"}}`.
 - Old Testament books pull originals/word info from `hebrew.db`; books in `helper.NT_BOOKS` from `greek.db`.
@@ -68,10 +70,10 @@ Search Hebrew + Greek word definitions (`gloss`, `short_gloss`, `definition`); w
 
 **Returns:** `SearchResponse`
 
-### `POST /search_content_strict`
+### `POST /search_text_strict`
 Search translation text, whole-word match (`"word"` matches `word` but not `words`).
 
-### `POST /search_content_loose`
+### `POST /search_text_loose`
 Search translation text, substring match (`"word"` also matches `words`, `sword`).
 
 Both content searches take:
@@ -81,10 +83,17 @@ Both content searches take:
 | `string` | str | yes |
 | `translation` | str | no (`kjv`) |
 
-**Returns:** `ContentSearchResponse`. Requires the translation to have a DB `engine`.
+**Returns:** `ContentSearchResponse`. Supports `kjv` and `esv`.
+`esv` uses the ESV search API, which matches whole words only, so `loose` with `esv` won't find
+substrings (`"word"` won't match `sword`). Both return 400 if there are over 10,000 hits.
 
 ### `POST /translations`
 No params. **Returns:** `list[TranslationInfo]`, e.g. `[{"code": "kjv", "label": "King James Version"}]`
+
+### `POST /test`
+No params. Runs the pytest suite in `tests/` (hits the live ESV API, so `ESV_KEY` must be set).
+**Returns:** `{"passed": true, "exit_code": 0, "output": "<pytest output>"}`. `passed` is false when
+any test fails (still HTTP 200). 504 if the run takes over 120s.
 
 ### `POST /quiz`
 No params. **Returns:** one random book (not a schema model):
@@ -190,10 +199,10 @@ SQLAlchemy rows, `schema.Verse` instances and `types.SimpleNamespace` objects al
   Paragraph breaks (`\n\n`) come from the ESV and cannot be turned off by a param.
 - Splitting on `[n]` only works within one chapter; cross-chapter ranges would mislabel chapters.
 - Wired up: `/verse`, `/verses`, `/chapter` with `translation=esv` (shared `helper.load_passage`).
-  `esv` is not in `translations.TRANSLATIONS`, so `/search_content_*` return `TRANSLATION_NOT_SUPPORTED` for it.
+  `/search_text_strict` and `/search_text_loose` use `esv.search`, which pages through
+  `GET https://api.esv.org/v3/passage/search/` (100 per page) and returns rows shaped like the db query.
 - `esv.get_esv` always returns `list[schema.Verse]`; `get_verse`, `get_verses`, `get_chapter` are thin wrappers.
   It raises on an HTTP error or empty passage; the endpoints turn that into a generic 400.
-- ESV has no DB, so the content-search endpoints can't search it.
 - Key lives in `.env` as `ESV_KEY` (the app won't start without it).
 
 ### How `esv.get_esv` turns the text into verses

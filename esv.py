@@ -9,7 +9,9 @@ import schema
 # Every public function returns list[schema.Verse] (chapter, verse, text; no db ids).
 # Flow: get_chapter/get_verse/get_verses -> get_esv -> HTTP GET -> split on [n] markers.
 
-API_KEY = os.environ["ESV_KEY"]
+from dotenv import load_dotenv
+load_dotenv()                      # copies .env values into os.environ
+API_KEY = os.environ["ESV_KEY"]    # original line, now works
 API_URL = 'https://api.esv.org/v3/passage/text/'
 
 def get_esv(book, chapter, verse=""):
@@ -60,3 +62,34 @@ def get_verses(book, chapter, verse_s, verse_e):
 def get_chapter(book, chapter):
     """Whole chapter (used by /chapter)."""
     return get_esv(book, chapter)
+
+
+SEARCH_URL = 'https://api.esv.org/v3/passage/search/'
+
+
+def search(term):
+    """Word search over the ESV (used by /search_text_*). Returns list[dict] with keys
+    book, chapter, verse, text -- the same columns evaluate.py's SQL search produces.
+
+    Pages through the ESV search API 100 results at a time. Raises ValueError if the term has
+    over 10,000 hits (checked after page 1, so a huge search costs only one request).
+    """
+    headers = {'Authorization': 'Token %s' % API_KEY}
+    rows = []
+    page, total_pages = 1, 1
+    while page <= total_pages:
+        response = requests.get(SEARCH_URL, params={'q': term, 'page-size': 100, 'page': page}, headers=headers)
+        response.raise_for_status()
+        data = response.json()
+        if data.get('total_results', 0) > 10000:
+            raise ValueError("response is over 10,000 result rows.")
+        total_pages = data.get('total_pages', 0)
+        for result in data.get('results', []):
+            # "1 John 3:16" -> book "1 John", chapter 3, verse 16
+            book, chapter_verse = result['reference'].rsplit(' ', 1)
+            chapter, verse = chapter_verse.split(':')
+            if book == 'Psalm':  # ESV says "Psalm 23:1"; we return "Psalms" (see helper.BOOK_NAME_FIXES)
+                book = 'Psalms'
+            rows.append({'book': book, 'chapter': int(chapter), 'verse': int(verse), 'text': result['content']})
+        page += 1
+    return rows

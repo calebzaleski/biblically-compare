@@ -1,6 +1,7 @@
-fastapi[standard]==0.141.1
-uvicorn==0.52.1
-SQLAlchemy==2.0.51
-python-dotenv==1.2.2
-pandas==3.0.5
-requests
+fastapi[standard]==0.159
+uvicorn==0.52
+SQLAlchemy>=2.0.40
+python-dotenv==1.2
+pandas>=3.1
+requests==2.33
+pytest==9.1

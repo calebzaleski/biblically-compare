@@ -18,6 +18,24 @@ NT_BOOKS = {
     "3 john", "jude", "revelation",
 }
 
+# Book names that differ between sources, mapped to the name we return.
+# hebrew.db (and the ESV API) say "Psalm"; kjv.db says "Psalms", which is the full name.
+# The dbs are deliberately left as-is (prod copies live on the server), so the code bridges them:
+#   - fetch_verse_data matches either spelling (book_name_variants)
+#   - evaluate._content_response renames hebrew.db's rows before merging with the translation
+#   - esv.search renames ESV references
+BOOK_NAME_FIXES = {"Psalm": "Psalms"}
+
+
+def book_name_variants(book: str) -> set[str]:
+    """Every lowercase spelling of `book` used across the dbs, e.g. "psalm" -> {"psalm", "psalms"}."""
+    book = book.lower()
+    variants = {book}
+    for alt, canonical in BOOK_NAME_FIXES.items():
+        if book in (alt.lower(), canonical.lower()):
+            variants |= {alt.lower(), canonical.lower()}
+    return variants
+
 
 # =====================================================================
 # REQUEST FLOW for /verse, /verses, /chapter  (read top to bottom)
@@ -98,7 +116,7 @@ def fetch_verse_data(translation_session, hebrew_session, greek_session, book, c
     original_session = greek_session if is_nt else hebrew_session
     word_info_cls = GreekWordInfo if is_nt else WordInfo
 
-    filters = [func.lower(Book.name) == book, Verse.chapter == chapter]
+    filters = [func.lower(Book.name).in_(book_name_variants(book)), Verse.chapter == chapter]
     if verse_s is not None:
         filters.append(Verse.verse.between(verse_s, verse_e if verse_e is not None else verse_s))
 

@@ -3,6 +3,8 @@ import re
 import pandas as pd
 from sqlalchemy import create_engine, text
 import schema
+import esv
+import helper
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 hebrew_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
@@ -35,13 +37,21 @@ def search_def(search_term) -> schema.SearchResponse:
         results=[schema.SearchResult(**record) for record in records],
         occurred=len(filtered_df),
     )
-def search_content_loose(search_term, engine, translation) -> schema.ContentSearchResponse:
-    translation_df = pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
+def _translation_matches(search_term, engine, translation) -> pd.DataFrame:
+    """Verses containing search_term as columns book, chapter, verse, text.
+    esv -> ESV search API (engine is None); other -> LIKE query on the translation's db."""
+    if translation == "esv":
+        return pd.DataFrame(esv.search(search_term), columns=['book', 'chapter', 'verse', 'text'])
+    return pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
                                verses.text AS text
                         FROM verses
                                  JOIN books ON verses.book_id = books.id
                         WHERE verses.text LIKE :term"""),
-                          con=engine, params={"term": f"%{search_term}%"})
+                       con=engine, params={"term": f"%{search_term}%"})
+
+
+def _content_response(translation_df, pattern, translation) -> schema.ContentSearchResponse:
+    """Attach Hebrew/Greek glosses to each matched verse; `pattern` is the regex counted for `occurred`."""
     if len(translation_df) > 10000:
         raise ValueError("response is over 10,000 result rows.")
 
@@ -54,6 +64,8 @@ def search_content_loose(search_term, engine, translation) -> schema.ContentSear
         pd.read_sql(word_info_query, con=hebrew_engine),
         pd.read_sql(word_info_query, con=greek_engine),
     ], ignore_index=True)
+    # hebrew.db says "Psalm", translations say "Psalms" -- see helper.BOOK_NAME_FIXES
+    df['book'] = df['book'].replace(helper.BOOK_NAME_FIXES)
     df = translation_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
     df = df.astype(object).where(pd.notnull(df), None)
 
@@ -66,45 +78,18 @@ def search_content_loose(search_term, engine, translation) -> schema.ContentSear
 
     return schema.ContentSearchResponse(
         results=results,
-        occurred=int(translation_df['text'].str.count(re.escape(search_term), flags=re.IGNORECASE).sum()),
+        occurred=int(translation_df['text'].str.count(pattern, flags=re.IGNORECASE).sum()),
         in_verses=len(translation_df),
     )
+
+
+def search_content_loose(search_term, engine, translation) -> schema.ContentSearchResponse:
+    translation_df = _translation_matches(search_term, engine, translation)
+    return _content_response(translation_df, re.escape(search_term), translation)
+
 
 def search_content_strict(search_term, engine, translation) -> schema.ContentSearchResponse:
-    translation_df = pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
-                               verses.text AS text
-                        FROM verses
-                                 JOIN books ON verses.book_id = books.id
-                        WHERE verses.text LIKE :term"""),
-                          con=engine, params={"term": f"%{search_term}%"})
-    translation_df = translation_df[translation_df['text'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
-    if len(translation_df) > 10000:
-        raise ValueError("response is over 10,000 result rows.")
-
-    word_info_query = text("""SELECT word_info.short_gloss, word_info.gloss, books.name AS book,
-                               verses.chapter AS chapter, verses.verse AS verse
-                        FROM word_info
-                                 JOIN verses ON word_info.verse_id = verses.id
-                                 JOIN books ON verses.book_id = books.id""")
-    df = pd.concat([
-        pd.read_sql(word_info_query, con=hebrew_engine),
-        pd.read_sql(word_info_query, con=greek_engine),
-    ], ignore_index=True)
-    df = translation_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
-    df = df.astype(object).where(pd.notnull(df), None)
-
-    results = []
-    for (book, chapter, verse, text_), group in df.groupby(['book', 'chapter', 'verse', 'text'], sort=False):
-        word_info = group[['short_gloss', 'gloss']].to_dict(orient='records')
-        results.append(schema.ContentSearchResult(
-            book=book, chapter=chapter, verse=verse, text=text_, translation=translation, word_info=word_info,
-        ))
-
-    return schema.ContentSearchResponse(
-        results=results,
-        occurred=int(translation_df['text'].str.count(rf'\b{re.escape(search_term)}\b', flags=re.IGNORECASE).sum()),
-        in_verses=len(translation_df),
-    )
-
-
-
+    pattern = rf'\b{re.escape(search_term)}\b'
+    translation_df = _translation_matches(search_term, engine, translation)
+    translation_df = translation_df[translation_df['text'].str.contains(pattern, case=False, na=False, regex=True)]
+    return _content_response(translation_df, pattern, translation)
