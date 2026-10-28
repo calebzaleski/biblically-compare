@@ -12,6 +12,7 @@ import helper
 import quiz
 import translations
 lazy import esv
+
 # Run locally: fastapi dev main.py
 #
 # Layout: main.py = HTTP endpoints only (validation, logging, error -> HTTP 400).
@@ -55,7 +56,7 @@ def search_this(string, translation="kjv"):
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
-    logger.info(f"/search_content_strict: {string}")
+    logger.info(f"/search_text_strict: {string}")
     return response
 
 
@@ -69,7 +70,7 @@ def search_this(string, translation="kjv"):
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400,detail=str(e))
-    logger.info(f"/search_content_loose: {string}")
+    logger.info(f"/search_text_loose: {string}")
     return response
 
 @app.post("/verse", response_model=schema.VerseResponse)
