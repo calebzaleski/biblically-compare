@@ -23,6 +23,7 @@ NT_BOOKS = {
 # The dbs are deliberately left as-is (prod copies live on the server), so the code bridges them:
 #   - fetch_verse_data matches either spelling (book_name_variants)
 #   - evaluate._content_response renames hebrew.db's rows before merging with the translation
+#   - evaluate.search_def renames hebrew.db's rows in its results
 #   - esv.search renames ESV references
 BOOK_NAME_FIXES = {"Psalm": "Psalms"}
 

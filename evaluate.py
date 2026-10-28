@@ -28,6 +28,8 @@ def search_def(search_term) -> schema.SearchResponse:
         pd.read_sql(query, con=hebrew_engine, params=params),
         pd.read_sql(query, con=greek_engine, params=params),
     ], ignore_index=True)
+    # hebrew.db says "Psalm"; responses say "Psalms" -- see helper.BOOK_NAME_FIXES
+    df['book'] = df['book'].replace(helper.BOOK_NAME_FIXES)
     filtered_df = df[df['definition'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
     if len(filtered_df) > 10000:
         raise ValueError("response is over 10,000 result rows.")

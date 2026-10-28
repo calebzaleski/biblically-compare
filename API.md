@@ -92,6 +92,11 @@ No params. **Returns:** `list[TranslationInfo]`, e.g. `[{"code": "kjv", "label":
 
 ### `POST /test`
 No params. Runs the pytest suite in `tests/` (hits the live ESV API, so `ESV_KEY` must be set).
+`test_hebrew.py` / `test_greek.py` check the original-language side of `helper.load_passage` against
+the local dbs; `test_kjv.py` checks KJV text, kjv search, and the translations registry;
+`test_evaluate.py` checks `/search_def`, the 10,000-row limit, Psalm→Psalms bridging, and ESV search;
+`test_helper.py` checks book-name variants, verse pairing, the API key check, and ESV passages. Db-backed
+tests skip themselves when the dbs aren't in `DATA_DIR` (e.g. during the Docker build).
 **Returns:** `{"passed": true, "exit_code": 0, "output": "<pytest output>"}`. `passed` is false when
 any test fails (still HTTP 200). 504 if the run takes over 120s.
 
