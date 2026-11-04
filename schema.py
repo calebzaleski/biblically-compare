@@ -74,6 +74,7 @@ class ContentSearchResponse(BaseModel):
     results: list[ContentSearchResult]
     occurred: int
     in_verses: int
+    matched: str | None = None  # term actually searched (loose search trims endings)
 
 
 class TranslationInfo(BaseModel):

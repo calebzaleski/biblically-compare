@@ -85,9 +85,31 @@ def _content_response(translation_df, pattern, translation) -> schema.ContentSea
     )
 
 
+_SUFFIXES = ('eth', 'est', 'ing', 'ed', 'es', 's')  # longest first
+
+
+def _loose_stem(term: str) -> str:
+    """Trim one common ending off the last word: detests -> detest, loveth -> lov.
+    Keeps at least 3 letters so short words aren't cut down to almost nothing."""
+    head, _, last = term.strip().rpartition(' ')
+    for suf in _SUFFIXES:
+        if last.lower().endswith(suf) and len(last) - len(suf) >= 3:
+            last = last[:-len(suf)]
+            break
+    return f"{head} {last}".strip()
+
+
 def search_content_loose(search_term, engine, translation) -> schema.ContentSearchResponse:
-    translation_df = _translation_matches(search_term, engine, translation)
-    return _content_response(translation_df, re.escape(search_term), translation)
+    # Search the word as typed first; only trim an ending when that finds nothing,
+    # so "detest" stays "detest" but "detests" (not in the KJV) falls back to it.
+    stem = search_term.strip()
+    translation_df = _translation_matches(stem, engine, translation)
+    if translation_df.empty and _loose_stem(stem) != stem:
+        stem = _loose_stem(stem)
+        translation_df = _translation_matches(stem, engine, translation)
+    response = _content_response(translation_df, re.escape(stem), translation)
+    response.matched = stem
+    return response
 
 
 def search_content_strict(search_term, engine, translation) -> schema.ContentSearchResponse:
