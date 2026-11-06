@@ -68,12 +68,14 @@ def _content_response(translation_df, pattern, translation) -> schema.ContentSea
     ], ignore_index=True)
     # hebrew.db says "Psalm", translations say "Psalms" -- see helper.BOOK_NAME_FIXES
     df['book'] = df['book'].replace(helper.BOOK_NAME_FIXES)
-    df = translation_df.merge(df, on=['book', 'chapter', 'verse'], how='inner')
+    # left join: keep verses with no Hebrew/Greek match (verse numbers differ, e.g. 2 Cor 13:14)
+    df = translation_df.merge(df, on=['book', 'chapter', 'verse'], how='left')
     df = df.astype(object).where(pd.notnull(df), None)
 
     results = []
     for (book, chapter, verse, text_), group in df.groupby(['book', 'chapter', 'verse', 'text'], sort=False):
-        word_info = group[['short_gloss', 'gloss']].to_dict(orient='records')
+        words = group[['short_gloss', 'gloss']]
+        word_info = words.dropna(how='all').to_dict(orient='records')  # unmatched verse -> []
         results.append(schema.ContentSearchResult(
             book=book, chapter=chapter, verse=verse, text=text_, translation=translation, word_info=word_info,
         ))
