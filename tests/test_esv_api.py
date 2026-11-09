@@ -1,4 +1,4 @@
-import esv
+from app.services import esv
 
 def test_esv_api():
     payload = esv.get_esv("genesis", 1, 1)

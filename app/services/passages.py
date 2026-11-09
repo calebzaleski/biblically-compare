@@ -1,14 +1,8 @@
-import os
-import secrets
 import fastapi
 from sqlalchemy import func
-from dotenv import load_dotenv
-from model import Book, Verse, WordInfo, GreekWordInfo
-import esv
-import translations
 
-load_dotenv()
-API_KEY = os.environ["API_KEY"]
+from ..model import Book, Verse, WordInfo, GreekWordInfo
+from . import esv, translations
 
 NT_BOOKS = {
     "matthew", "mark", "luke", "john", "acts", "romans", "1 corinthians",
@@ -22,8 +16,8 @@ NT_BOOKS = {
 # hebrew.db (and the ESV API) say "Psalm"; kjv.db says "Psalms", which is the full name.
 # The dbs are deliberately left as-is (prod copies live on the server), so the code bridges them:
 #   - fetch_verse_data matches either spelling (book_name_variants)
-#   - evaluate._content_response renames hebrew.db's rows before merging with the translation
-#   - evaluate.search_def renames hebrew.db's rows in its results
+#   - search._content_response renames hebrew.db's rows before merging with the translation
+#   - search.search_def renames hebrew.db's rows in its results
 #   - esv.search renames ESV references
 BOOK_NAME_FIXES = {"Psalm": "Psalms"}
 
@@ -41,8 +35,8 @@ def book_name_variants(book: str) -> set[str]:
 # =====================================================================
 # REQUEST FLOW for /verse, /verses, /chapter  (read top to bottom)
 #
-#   main.py endpoint
-#     -> helper.load_passage(...)               one entry point for every translation
+#   routers/passages.py endpoint
+#     -> passages.load_passage(...)             one entry point for every translation
 #          1. get translation text:
 #               esv   -> esv.get_chapter / get_verse / get_verses   (ESV web API, list[schema.Verse])
 #               other -> resolve_translation() -> fetch_verse_data  (local <code>.db)
@@ -50,7 +44,7 @@ def book_name_variants(book: str) -> set[str]:
 #          3. build_verse_responses(...)          zip the three together by verse number
 #     <- list of {'text','translation','original','wordinfo'}  (schema.VerseResponse)
 #
-# Errors: anything raised below bubbles up to the endpoint in main.py, which logs it and
+# Errors: anything raised below bubbles up to the endpoint in routers/passages.py, which logs it and
 # returns a generic 400 (HTTPException from resolve_translation is passed through as-is).
 # =====================================================================
 
@@ -159,9 +153,3 @@ def build_verse_responses(translation_v, original_v, word_info, translation):
         result.append({'text': text_verse, 'translation': translation, 'original': h_verse, 'wordinfo': wi_list})
 
     return result
-
-
-def require_api_key(x_api_key: str = fastapi.Header(...)):
-    """App-wide dependency (see FastAPI(...) in main.py): every endpoint needs a valid X-API-Key header, else 401."""
-    if not secrets.compare_digest(x_api_key, API_KEY):
-        raise fastapi.HTTPException(status_code=401, detail="Invalid API key")

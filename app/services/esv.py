@@ -3,9 +3,9 @@ import sys
 import re
 import requests
 
-import schema
+from .. import schema
 
-# ESV web API client. Called from helper.load_passage when translation == "esv".
+# ESV web API client. Called from passages.load_passage when translation == "esv".
 # Every public function returns list[schema.Verse] (chapter, verse, text; no db ids).
 # Flow: get_chapter/get_verse/get_verses -> get_esv -> HTTP GET -> split on [n] markers.
 
@@ -69,7 +69,7 @@ SEARCH_URL = 'https://api.esv.org/v3/passage/search/'
 
 def search(term):
     """Word search over the ESV (used by /search_text_*). Returns list[dict] with keys
-    book, chapter, verse, text -- the same columns evaluate.py's SQL search produces.
+    book, chapter, verse, text -- the same columns search.py's SQL search produces.
 
     Pages through the ESV search API 100 results at a time. Raises ValueError if the term has
     over 10,000 hits (checked after page 1, so a huge search costs only one request).
@@ -88,7 +88,7 @@ def search(term):
             # "1 John 3:16" -> book "1 John", chapter 3, verse 16
             book, chapter_verse = result['reference'].rsplit(' ', 1)
             chapter, verse = chapter_verse.split(':')
-            if book == 'Psalm':  # ESV says "Psalm 23:1"; we return "Psalms" (see helper.BOOK_NAME_FIXES)
+            if book == 'Psalm':  # ESV says "Psalm 23:1"; we return "Psalms" (see passages.BOOK_NAME_FIXES)
                 book = 'Psalms'
             rows.append({'book': book, 'chapter': int(chapter), 'verse': int(verse), 'text': result['content']})
         page += 1

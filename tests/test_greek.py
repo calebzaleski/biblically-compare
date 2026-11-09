@@ -1,6 +1,6 @@
 """Greek (New Testament) side of /verse, /verses, /chapter.
 
-These call helper.load_passage directly (the same function the endpoints use) and check that
+These call passages.load_passage directly (the same function the endpoints use) and check that
 NT books pull from greek.db (not hebrew.db) and the Greek original + word info get compiled
 onto each KJV verse correctly.
 
@@ -10,8 +10,8 @@ the dbs (they're mounted at runtime), so this file is skipped there and runs via
 import os
 import unicodedata
 import pytest
-import helper
-import main
+from app import database
+from app.services import passages
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 pytestmark = pytest.mark.skipif(
@@ -34,8 +34,8 @@ def nfc(value):
 
 
 def load(book, chapter, verse_s=None, verse_e=None):
-    """Shortcut for helper.load_passage with the app's real db sessions and KJV text."""
-    return helper.load_passage(main.hebrew, main.greek, "kjv", book, chapter, verse_s, verse_e)
+    """Shortcut for passages.load_passage with the app's real db sessions and KJV text."""
+    return passages.load_passage(database.hebrew, database.greek, "kjv", book, chapter, verse_s, verse_e)
 
 
 def test_greek_verse():

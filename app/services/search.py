@@ -1,14 +1,11 @@
-import os
 import re
 import pandas as pd
-from sqlalchemy import create_engine, text
-import schema
-import esv
-import helper
+from sqlalchemy import text
 
-DATA_DIR = os.environ.get("DATA_DIR", ".")
-hebrew_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'hebrew.db')}")
-greek_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'greek.db')}")
+from .. import schema
+from ..database import greek_engine, hebrew_engine
+from . import esv, passages
+
 pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.width', None)
 
 # 877823dfa0638c1929d63cadcc8ec78458c25b22 esv api
@@ -28,8 +25,8 @@ def search_def(search_term) -> schema.SearchResponse:
         pd.read_sql(query, con=hebrew_engine, params=params),
         pd.read_sql(query, con=greek_engine, params=params),
     ], ignore_index=True)
-    # hebrew.db says "Psalm"; responses say "Psalms" -- see helper.BOOK_NAME_FIXES
-    df['book'] = df['book'].replace(helper.BOOK_NAME_FIXES)
+    # hebrew.db says "Psalm"; responses say "Psalms" -- see passages.BOOK_NAME_FIXES
+    df['book'] = df['book'].replace(passages.BOOK_NAME_FIXES)
     filtered_df = df[df['definition'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
     if len(filtered_df) > 10000:
         raise ValueError("response is over 10,000 result rows.")
@@ -66,8 +63,8 @@ def _content_response(translation_df, pattern, translation) -> schema.ContentSea
         pd.read_sql(word_info_query, con=hebrew_engine),
         pd.read_sql(word_info_query, con=greek_engine),
     ], ignore_index=True)
-    # hebrew.db says "Psalm", translations say "Psalms" -- see helper.BOOK_NAME_FIXES
-    df['book'] = df['book'].replace(helper.BOOK_NAME_FIXES)
+    # hebrew.db says "Psalm", translations say "Psalms" -- see passages.BOOK_NAME_FIXES
+    df['book'] = df['book'].replace(passages.BOOK_NAME_FIXES)
     # left join: keep verses with no Hebrew/Greek match (verse numbers differ, e.g. 2 Cor 13:14)
     df = translation_df.merge(df, on=['book', 'chapter', 'verse'], how='left')
     df = df.astype(object).where(pd.notnull(df), None)

@@ -17,4 +17,4 @@ ENV DATA_DIR=/app/data
 ENV PORT=8005
 EXPOSE 8005
 
-CMD ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8005"]
+CMD ["fastapi", "run", "app/main.py", "--host", "0.0.0.0", "--port", "8005"]

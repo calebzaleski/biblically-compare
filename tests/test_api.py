@@ -1,4 +1,4 @@
-"""End-to-end tests for every endpoint in main.py, through FastAPI's TestClient.
+"""End-to-end tests for every endpoint in app/routers/, through FastAPI's TestClient.
 
 Each endpoint gets "happy path" tests plus error tests that send bad input on purpose and check
 the status code and error body:
@@ -16,9 +16,9 @@ Db-backed tests skip themselves when kjv.db / hebrew.db / greek.db aren't in DAT
 import os
 import pytest
 from fastapi.testclient import TestClient
-import helper
-import quiz
-from main import app
+from app import dependencies
+from app.services import quiz
+from app.main import app
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 needs_dbs = pytest.mark.skipif(
@@ -27,7 +27,7 @@ needs_dbs = pytest.mark.skipif(
 )
 
 client = TestClient(app)
-HEADERS = {"x-api-key": helper.API_KEY}
+HEADERS = {"x-api-key": dependencies.API_KEY}
 EMPTY_VERSE = {"text": None, "translation": "kjv", "original": None, "wordinfo": []}
 
 

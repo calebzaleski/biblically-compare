@@ -1,8 +1,8 @@
 """KJV (local kjv.db) side of /verse, /verses, /chapter, the text searches, and /translations.
 
-Passage tests call helper.load_passage directly (the same function the endpoints use) and check
-the KJV text. Search tests call evaluate.search_content_strict / _loose with the kjv engine.
-Translation tests check the registry in translations.py and the TRANSLATION_NOT_SUPPORTED error.
+Passage tests call passages.load_passage directly (the same function the endpoints use) and check
+the KJV text. Search tests call search.search_content_strict / _loose with the kjv engine.
+Translation tests check the registry in services/translations.py and the TRANSLATION_NOT_SUPPORTED error.
 
 Passage tests need kjv.db (plus hebrew.db/greek.db, which load_passage also reads); search tests
 need all three. The Docker build doesn't ship the dbs (they're mounted at runtime), so those tests
@@ -11,10 +11,8 @@ are skipped there and run via /test instead. The translation tests need no db an
 import os
 import fastapi
 import pytest
-import evaluate
-import helper
-import main
-import translations
+from app import database
+from app.services import passages, search, translations
 
 DATA_DIR = os.environ.get("DATA_DIR", ".")
 needs_dbs = pytest.mark.skipif(
@@ -24,8 +22,8 @@ needs_dbs = pytest.mark.skipif(
 
 
 def load(book, chapter, verse_s=None, verse_e=None):
-    """Shortcut for helper.load_passage with the app's real db sessions and KJV text."""
-    return helper.load_passage(main.hebrew, main.greek, "kjv", book, chapter, verse_s, verse_e)
+    """Shortcut for passages.load_passage with the app's real db sessions and KJV text."""
+    return passages.load_passage(database.hebrew, database.greek, "kjv", book, chapter, verse_s, verse_e)
 
 
 # --- passages -------------------------------------------------------------
@@ -67,7 +65,7 @@ def test_kjv_chapter():
 
 @needs_dbs
 def test_kjv_not_found():
-    """A verse or book that doesn't exist gives [] (main.py turns that into text=None for /verse)."""
+    """A verse or book that doesn't exist gives [] (app/routers/passages.py turns that into text=None for /verse)."""
     assert load("genesis", 1, 999) == []
     assert load("notabook", 1) == []
 
@@ -80,7 +78,7 @@ def test_kjv_search_strict():
 
     Same word as the ESV search test, which finds 10 (ESV uses one spelling everywhere).
     """
-    result = evaluate.search_content_strict("Melchizedek", translations.TRANSLATIONS["kjv"]["engine"], "kjv")
+    result = search.search_content_strict("Melchizedek", translations.TRANSLATIONS["kjv"]["engine"], "kjv")
     assert result.occurred == 2
     assert result.in_verses == 2
     assert [(r.book, r.chapter, r.verse, r.text) for r in result.results] == [
@@ -95,8 +93,8 @@ def test_kjv_search_strict():
 def test_kjv_search_strict_vs_loose():
     """"wept": strict is whole-word only; loose also matches inside words like "swept"."""
     engine = translations.TRANSLATIONS["kjv"]["engine"]
-    strict = evaluate.search_content_strict("wept", engine, "kjv")
-    loose = evaluate.search_content_loose("wept", engine, "kjv")
+    strict = search.search_content_strict("wept", engine, "kjv")
+    loose = search.search_content_loose("wept", engine, "kjv")
     assert (strict.occurred, strict.in_verses) == (71, 68)
     assert (loose.occurred, loose.in_verses) == (75, 72)
     loose_only = {r.text for r in loose.results} - {r.text for r in strict.results}
@@ -112,12 +110,12 @@ def test_kjv_listed():
 
 def test_kjv_code_case_insensitive():
     """"KJV" and "kjv" resolve to the same entry."""
-    assert helper.resolve_translation("KJV") is helper.resolve_translation("kjv")
+    assert passages.resolve_translation("KJV") is passages.resolve_translation("kjv")
 
 
 def test_unknown_translation():
     """An unknown code is a 400 with error_code TRANSLATION_NOT_SUPPORTED."""
     with pytest.raises(fastapi.HTTPException) as err:
-        helper.resolve_translation("nope")
+        passages.resolve_translation("nope")
     assert err.value.status_code == 400
     assert err.value.detail == {"error_code": "TRANSLATION_NOT_SUPPORTED", "translation": "nope"}

@@ -1,19 +1,19 @@
 # biblically-compare API
 
-FastAPI app in `main.py`. Run locally with `fastapi dev main.py`.
-Response shapes are Pydantic models in `schema.py`; DB tables are SQLAlchemy models in `model.py`.
+FastAPI app in `app/main.py`, with endpoints in `app/routers/` and their logic in `app/services/`. Run locally with `fastapi dev app/main.py`.
+Response shapes are Pydantic models in `app/schema.py`; DB tables are SQLAlchemy models in `app/model.py`.
 
 ## Conventions
 
 - **Every endpoint is `POST`** and takes its inputs as **query parameters** (not a JSON body).
   Example: `POST /verse?book=genesis&chapter=1&verse=1&translation=kjv`
-- **Auth:** every request needs header `x-api-key: <API_KEY>` (value from `.env`, checked in `helper.require_api_key`). Wrong/missing key → `401 {"detail": "Invalid API key"}` / `422`.
+- **Auth:** every request needs header `x-api-key: <API_KEY>` (value from `.env`, checked in `dependencies.require_api_key`). Wrong/missing key → `401 {"detail": "Invalid API key"}` / `422`.
 - **`book`** is the full English book name, case-insensitive (`genesis`, `1 corinthians`, `song of solomon`). It is matched against `books.name`.
   `psalm` and `psalms` both work: hebrew.db (and the ESV API) say `Psalm`, kjv.db says `Psalms`.
-  The dbs are left as-is; `helper.BOOK_NAME_FIXES` bridges them and responses always say `Psalms`.
-- **`translation`** defaults to `kjv`. Supported codes come from `TRANSLATIONS` in `translations.py` (see `/translations`).
+  The dbs are left as-is; `passages.BOOK_NAME_FIXES` bridges them and responses always say `Psalms`.
+- **`translation`** defaults to `kjv`. Supported codes come from `TRANSLATIONS` in `app/services/translations.py` (see `/translations`).
   Unsupported code → `400 {"detail": {"error_code": "TRANSLATION_NOT_SUPPORTED", "translation": "<code>"}}`.
-- Old Testament books pull originals/word info from `hebrew.db`; books in `helper.NT_BOOKS` from `greek.db`.
+- Old Testament books pull originals/word info from `hebrew.db`; books in `passages.NT_BOOKS` from `greek.db`.
 - Other errors → `400 {"detail": "<message>"}`. Searches with more than 10,000 matching rows raise this.
 
 ---
@@ -92,7 +92,7 @@ No params. **Returns:** `list[TranslationInfo]`, e.g. `[{"code": "kjv", "label":
 
 ### `POST /test`
 No params. Runs the pytest suite in `tests/` (hits the live ESV API, so `ESV_KEY` must be set).
-`test_hebrew.py` / `test_greek.py` check the original-language side of `helper.load_passage` against
+`test_hebrew.py` / `test_greek.py` check the original-language side of `passages.load_passage` against
 the local dbs; `test_kjv.py` checks KJV text, kjv search, and the translations registry;
 `test_evaluate.py` checks `/search_def`, the 10,000-row limit, Psalm→Psalms bridging, and ESV search;
 `test_helper.py` checks book-name variants, verse pairing, the API key check, and ESV passages. Db-backed
@@ -106,7 +106,7 @@ No params. **Returns:** one random book (not a schema model):
 
 ---
 
-## Response schemas (`schema.py`)
+## Response schemas (`app/schema.py`)
 
 ### `Verse`
 A single verse row: a translation verse, or the Hebrew/Greek original.
@@ -178,16 +178,16 @@ What `/verse`, `/verses`, `/chapter` return (per verse).
 `/verse`, `/verses`, `/chapter` all go through:
 
 1. `translations.resolve(code)` → `{"label", "engine", "session"}`
-2. `helper.fetch_verse_data(session, hebrew, greek, book, chapter, verse_s=None, verse_e=None)`
+2. `passages.fetch_verse_data(session, hebrew, greek, book, chapter, verse_s=None, verse_e=None)`
    → `(translation_v, original_v, word_info)`
-3. `helper.build_verse_responses(translation_v, original_v, word_info, code)` → `list[VerseResponse]` dicts
+3. `passages.build_verse_responses(translation_v, original_v, word_info, code)` → `list[VerseResponse]` dicts
 
 A new translation only has to supply **`translation_v`**: a list, ordered by verse, of objects with
 at least `.verse`, `.chapter` and `.text` attributes (`id`, `book_id`, `verified` are optional).
 SQLAlchemy rows, `schema.Verse` instances and `types.SimpleNamespace` objects all work, because
 `build_verse_responses` only reads attributes. Pairing with the original is done on `.verse`.
 
-- DB-backed translation (KJV): `session` is a SQLAlchemy session over a DB with the `books`/`verses` tables from `model.py`.
+- DB-backed translation (KJV): `session` is a SQLAlchemy session over a DB with the `books`/`verses` tables from `app/model.py`.
 - API-backed translation (ESV): no DB. Pass `None` as the session to `fetch_verse_data` (it then
   returns `[]` for `translation_v`; ignore it) and build `translation_v` yourself from the API response.
 
@@ -203,7 +203,7 @@ SQLAlchemy rows, `schema.Verse` instances and `types.SimpleNamespace` objects al
   `"[1] In the beginning, ... [2] The earth was ...\n\n[3] And God said, ..."`.
   Paragraph breaks (`\n\n`) come from the ESV and cannot be turned off by a param.
 - Splitting on `[n]` only works within one chapter; cross-chapter ranges would mislabel chapters.
-- Wired up: `/verse`, `/verses`, `/chapter` with `translation=esv` (shared `helper.load_passage`).
+- Wired up: `/verse`, `/verses`, `/chapter` with `translation=esv` (shared `passages.load_passage`).
   `/search_text_strict` and `/search_text_loose` use `esv.search`, which pages through
   `GET https://api.esv.org/v3/passage/search/` (100 per page) and returns rows shaped like the db query.
 - `esv.get_esv` always returns `list[schema.Verse]`; `get_verse`, `get_verses`, `get_chapter` are thin wrappers.

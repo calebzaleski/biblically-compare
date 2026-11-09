@@ -1,10 +1,6 @@
-import os
-from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
-DATA_DIR = os.environ.get("DATA_DIR", ".")
-
-kjv_engine = create_engine(f"sqlite:///{os.path.join(DATA_DIR, 'kjv.db')}")
+from ..database import kjv_engine
 
 TRANSLATIONS = {
     "kjv": {
