@@ -82,10 +82,16 @@ Both content searches take:
 |---|---|---|
 | `string` | str | yes |
 | `translation` | str | no (`kjv`) |
+| `book` | str | no (all books) |
 
 **Returns:** `ContentSearchResponse`. Supports `kjv` and `esv`.
 `esv` uses the ESV search API, which matches whole words only, so `loose` with `esv` won't find
 substrings (`"word"` won't match `sword`). Both return 400 if there are over 10,000 hits.
+
+`book` is a case-insensitive "ends with" match on the book name, so `John` also returns `1 John`,
+`2 John` and `3 John`, and the Psalms must be passed as `Psalms`. Missing or empty means every book.
+The ESV API has no book filter, so `esv` results are filtered afterward; its 10,000-hit limit
+counts the whole Bible even when `book` is set.
 
 ### `POST /translations`
 No params. **Returns:** `list[TranslationInfo]`, e.g. `[{"code": "kjv", "label": "King James Version"}]`

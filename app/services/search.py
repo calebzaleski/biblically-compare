@@ -36,17 +36,17 @@ def search_def(search_term) -> schema.SearchResponse:
         results=[schema.SearchResult(**record) for record in records],
         occurred=len(filtered_df),
     )
-def _translation_matches(search_term, engine, translation) -> pd.DataFrame:
+def _translation_matches(search_term, engine, translation, book) -> pd.DataFrame:
     """Verses containing search_term as columns book, chapter, verse, text.
     esv -> ESV search API (engine is None); other -> LIKE query on the translation's db."""
     if translation == "esv":
-        return pd.DataFrame(esv.search(search_term), columns=['book', 'chapter', 'verse', 'text'])
+        return pd.DataFrame(esv.search(search_term, book), columns=['book', 'chapter', 'verse', 'text'])
     return pd.read_sql(text("""SELECT books.name AS book, verses.chapter AS chapter, verses.verse AS verse,
                                verses.text AS text
                         FROM verses
                                  JOIN books ON verses.book_id = books.id
-                        WHERE verses.text LIKE :term"""),
-                       con=engine, params={"term": f"%{search_term}%"})
+                        WHERE verses.text LIKE :text AND books.name LIKE :book"""),
+                       con=engine, params={"text": f"%{search_term}%", "book": f"%{book}" if book else "%"})
 
 
 def _content_response(translation_df, pattern, translation) -> schema.ContentSearchResponse:
@@ -98,21 +98,21 @@ def _loose_stem(term: str) -> str:
     return f"{head} {last}".strip()
 
 
-def search_content_loose(search_term, engine, translation) -> schema.ContentSearchResponse:
+def search_content_loose(search_term, engine, translation, book=None) -> schema.ContentSearchResponse:
     # Search the word as typed first; only trim an ending when that finds nothing,
     # so "detest" stays "detest" but "detests" (not in the KJV) falls back to it.
     stem = search_term.strip()
-    translation_df = _translation_matches(stem, engine, translation)
+    translation_df = _translation_matches(stem, engine, translation,book)
     if translation_df.empty and _loose_stem(stem) != stem:
         stem = _loose_stem(stem)
-        translation_df = _translation_matches(stem, engine, translation)
+        translation_df = _translation_matches(stem, engine, translation,book)
     response = _content_response(translation_df, re.escape(stem), translation)
     response.matched = stem
     return response
 
 
-def search_content_strict(search_term, engine, translation) -> schema.ContentSearchResponse:
+def search_content_strict(search_term, engine, translation, book=None) -> schema.ContentSearchResponse:
     pattern = rf'\b{re.escape(search_term)}\b'
-    translation_df = _translation_matches(search_term, engine, translation)
+    translation_df = _translation_matches(search_term, engine, translation,book)
     translation_df = translation_df[translation_df['text'].str.contains(pattern, case=False, na=False, regex=True)]
     return _content_response(translation_df, pattern, translation)

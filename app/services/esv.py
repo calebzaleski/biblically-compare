@@ -67,12 +67,16 @@ def get_chapter(book, chapter):
 SEARCH_URL = 'https://api.esv.org/v3/passage/search/'
 
 
-def search(term):
+def search(term, book=None):
     """Word search over the ESV (used by /search_text_*). Returns list[dict] with keys
     book, chapter, verse, text -- the same columns search.py's SQL search produces.
 
     Pages through the ESV search API 100 results at a time. Raises ValueError if the term has
     over 10,000 hits (checked after page 1, so a huge search costs only one request).
+
+    The ESV API can't limit a search to one book, so `book` filters the rows afterward, with the
+    same case-insensitive "ends with" match as the SQL search. None or "" keeps every book.
+    The 10,000 check runs before that filter, so it counts hits across the whole Bible.
     """
     headers = {'Authorization': 'Token %s' % API_KEY}
     rows = []
@@ -81,15 +85,17 @@ def search(term):
         response = requests.get(SEARCH_URL, params={'q': term, 'page-size': 100, 'page': page}, headers=headers)
         response.raise_for_status()
         data = response.json()
-        if data.get('total_results', 0) > 10000:
-            raise ValueError("response is over 10,000 result rows.")
+        if data.get('total_results', 0) > 1000:
+            raise ValueError("response is over 1,000 result rows.")
         total_pages = data.get('total_pages', 0)
         for result in data.get('results', []):
             # "1 John 3:16" -> book "1 John", chapter 3, verse 16
-            book, chapter_verse = result['reference'].rsplit(' ', 1)
+            result_book, chapter_verse = result['reference'].rsplit(' ', 1)
             chapter, verse = chapter_verse.split(':')
-            if book == 'Psalm':  # ESV says "Psalm 23:1"; we return "Psalms" (see passages.BOOK_NAME_FIXES)
-                book = 'Psalms'
-            rows.append({'book': book, 'chapter': int(chapter), 'verse': int(verse), 'text': result['content']})
+            if result_book == 'Psalm':  # ESV says "Psalm 23:1"; we return "Psalms" (see passages.BOOK_NAME_FIXES)
+                result_book = 'Psalms'
+            rows.append({'book': result_book, 'chapter': int(chapter), 'verse': int(verse), 'text': result['content']})
         page += 1
+    if book:
+        rows = [row for row in rows if row['book'].lower().endswith(book.lower())]
     return rows

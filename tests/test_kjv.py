@@ -101,6 +101,57 @@ def test_kjv_search_strict_vs_loose():
     assert "And when he cometh, he findeth it swept and garnished." in loose_only
 
 
+# --- search: book filter --------------------------------------------------
+
+def books_in(result):
+    return {r.book for r in result.results}
+
+
+@needs_dbs
+@pytest.mark.parametrize("search_fn", [search.search_content_strict, search.search_content_loose], ids=["strict", "loose"])
+def test_kjv_search_no_book_searches_every_book(search_fn):
+    """Leaving book out, None and "" all mean "search every book"."""
+    engine = translations.TRANSLATIONS["kjv"]["engine"]
+    default = search_fn("hyssop", engine, "kjv")
+    assert default.in_verses == 12
+    assert books_in(default) == {"1 Kings", "Exodus", "Hebrews", "John", "Leviticus", "Numbers", "Psalms"}
+    for book in (None, ""):
+        result = search_fn("hyssop", engine, "kjv", book)
+        assert [(r.book, r.chapter, r.verse) for r in result.results] == [(r.book, r.chapter, r.verse) for r in default.results]
+
+
+@needs_dbs
+@pytest.mark.parametrize("search_fn", [search.search_content_strict, search.search_content_loose], ids=["strict", "loose"])
+@pytest.mark.parametrize("book", ["Exodus", "exodus", "EXODUS"])
+def test_kjv_search_one_book(search_fn, book):
+    """A book limits results to that book, in any letter case."""
+    result = search_fn("hyssop", translations.TRANSLATIONS["kjv"]["engine"], "kjv", book)
+    assert result.occurred == 1
+    assert result.in_verses == 1
+    assert [(r.book, r.chapter, r.verse) for r in result.results] == [("Exodus", 12, 22)]
+    assert result.results[0].word_info  # still carries the Hebrew word glosses
+
+
+@needs_dbs
+@pytest.mark.parametrize("search_fn", [search.search_content_strict, search.search_content_loose], ids=["strict", "loose"])
+def test_kjv_search_word_not_in_book_is_empty(search_fn):
+    """A word that exists elsewhere but not in this book gives an empty result, not an error."""
+    result = search_fn("hyssop", translations.TRANSLATIONS["kjv"]["engine"], "kjv", "Genesis")
+    assert result.results == []
+    assert result.occurred == 0
+    assert result.in_verses == 0
+
+
+@needs_dbs
+def test_kjv_search_loose_retry_keeps_book():
+    """When loose search retries with the word ending trimmed, it stays inside the book."""
+    engine = translations.TRANSLATIONS["kjv"]["engine"]
+    result = search.search_content_loose("detests", engine, "kjv", "Ezekiel")
+    assert result.matched == "detest"
+    assert result.results
+    assert books_in(result) == {"Ezekiel"}
+
+
 # --- translations registry (no db needed) ---------------------------------
 
 def test_kjv_listed():

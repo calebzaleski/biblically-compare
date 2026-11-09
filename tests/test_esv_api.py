@@ -1,4 +1,5 @@
-from app.services import esv
+import pytest
+from app.services import esv, search
 
 def test_esv_api():
     payload = esv.get_esv("genesis", 1, 1)
@@ -48,3 +49,40 @@ def test_esv_search():
         {'book': 'Hebrews', 'chapter': 7, 'verse': 15, 'text': 'This becomes even more evident when another priest arises in the likeness of Melchizedek,'},
         {'book': 'Hebrews', 'chapter': 7, 'verse': 17, 'text': 'For it is witnessed of him, “You are a priest forever, after the order of Melchizedek.”'},
     ]
+
+
+def test_esv_search_no_book_keeps_every_book():
+    """Leaving book out, None and "" all return the same rows from every book."""
+    default = esv.search("Melchizedek")
+    assert {r['book'] for r in default} == {'Genesis', 'Psalms', 'Hebrews'}
+    assert esv.search("Melchizedek", None) == default
+    assert esv.search("Melchizedek", "") == default
+
+
+@pytest.mark.parametrize("book", ["Genesis", "genesis", "GENESIS"])
+def test_esv_search_one_book(book):
+    """A book limits results to that book, in any letter case."""
+    rows = esv.search("Melchizedek", book)
+    assert [(r['book'], r['chapter'], r['verse']) for r in rows] == [('Genesis', 14, 18)]
+
+
+def test_esv_search_book_with_many_hits():
+    """Every matching row in the book comes back, in order."""
+    rows = esv.search("Melchizedek", "Hebrews")
+    assert [(r['chapter'], r['verse']) for r in rows] == [(5, 6), (5, 10), (6, 20), (7, 1), (7, 10), (7, 11), (7, 15), (7, 17)]
+    assert {r['book'] for r in rows} == {'Hebrews'}
+
+
+def test_esv_search_psalms_filter_uses_returned_name():
+    """ESV says "Psalm" but rows say "Psalms", so the filter matches "Psalms"."""
+    assert [(r['book'], r['chapter'], r['verse']) for r in esv.search("Melchizedek", "Psalms")] == [('Psalms', 110, 4)]
+
+
+def test_esv_search_word_not_in_book_is_empty():
+    assert esv.search("Melchizedek", "Exodus") == []
+
+
+def test_esv_search_book_reaches_esv_from_search_service():
+    """The shared search path hands book through to the ESV client."""
+    df = search._translation_matches("Melchizedek", None, "esv", "Genesis")
+    assert list(zip(df['book'], df['chapter'], df['verse'])) == [('Genesis', 14, 18)]

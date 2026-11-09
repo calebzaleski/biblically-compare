@@ -23,12 +23,12 @@ def search(string):
 
 
 @router.post("/search_text_strict", response_model=schema.ContentSearchResponse)
-def search_this(string, translation="kjv"):
+def search_this(string, translation="kjv",book=None):
     """Strict content search. esv -> ESV search API; other -> local translation db."""
     code = translation.lower()
     engine = None if code == "esv" else passages.resolve_translation(translation)["engine"]
     try:
-        response = search_service.search_content_strict(string, engine, code)
+        response = search_service.search_content_strict(string, engine, code,book)
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400, detail=str(e))
@@ -37,12 +37,12 @@ def search_this(string, translation="kjv"):
 
 
 @router.post("/search_text_loose", response_model=schema.ContentSearchResponse)
-def search_this(string, translation="kjv"):
+def search_this(string, translation="kjv",book=None):
     """Loose content search. esv -> ESV search API; other -> local translation db."""
     code = translation.lower()
     engine = None if code == "esv" else passages.resolve_translation(translation)["engine"]
     try:
-        response = search_service.search_content_loose(string, engine, code)
+        response = search_service.search_content_loose(string, engine, code, book)
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400, detail=str(e))
