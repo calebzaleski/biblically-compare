@@ -68,7 +68,7 @@ Search Hebrew + Greek word definitions (`gloss`, `short_gloss`, `definition`); w
 |---|---|---|
 | `string` | str | yes |
 
-**Returns:** `SearchResponse`
+**Returns:** `SearchResponse`. Lists at most 1000 entries; `occurred` counts them all.
 
 ### `POST /search_text_strict`
 Search translation text, whole-word match (`"word"` matches `word` but not `words`).
@@ -87,6 +87,9 @@ Both content searches take:
 **Returns:** `ContentSearchResponse`. Supports `kjv` and `esv`.
 `esv` uses the ESV search API, which matches whole words only, so `loose` with `esv` won't find
 substrings (`"word"` won't match `sword`). Both return 400 if there are over 10,000 hits.
+
+Results list at most **1000 verses** (`search.MAX_RESULTS`), in Bible order. `occurred` and
+`in_verses` still count every match, so `in_verses > len(results)` means the list was cut.
 
 `book` is the full book name, matched whole and case-insensitive, so `John` returns only John,
 not `1 John`, and the Psalms must be passed as `Psalms`. Missing or empty means every book.
@@ -173,6 +176,10 @@ What `/verse`, `/verses`, `/chapter` return (per verse).
 }
 ```
 `occurred` = total times the term appears; `in_verses` = number of verses containing it.
+`results` stops at 1000 verses even when `in_verses` is higher.
+
+Search speed: the Hebrew/Greek glosses for every verse (`search.word_notes()`) are loaded into
+memory once at startup (about 0.6s and 180 MB), so a text search only reads the translation db.
 
 ### `TranslationInfo`
 `{"code": "kjv", "label": "King James Version"}`

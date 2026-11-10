@@ -152,6 +152,18 @@ def test_kjv_search_book_is_whole_name(search_fn):
 
 
 @needs_dbs
+@pytest.mark.parametrize("search_fn", [search.search_content_strict, search.search_content_loose], ids=["strict", "loose"])
+def test_kjv_search_lists_at_most_1000(search_fn):
+    """Big searches list the first 1000 verses, in Bible order, but count every match."""
+    result = search_fn("lord", translations.TRANSLATIONS["kjv"]["engine"], "kjv")
+    assert search.MAX_RESULTS == 1000
+    assert len(result.results) == 1000
+    assert result.in_verses > 6000
+    assert result.occurred >= result.in_verses
+    assert (result.results[0].book, result.results[0].chapter) == ("Genesis", 2)
+
+
+@needs_dbs
 def test_kjv_search_loose_retry_keeps_book():
     """When loose search retries with the word ending trimmed, it stays inside the book."""
     engine = translations.TRANSLATIONS["kjv"]["engine"]

@@ -1,9 +1,11 @@
 import logging
+from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
 from .dependencies import require_api_key
 from .routers import admin, passages, quiz, search, translations
+from .services import search as search_service
 
 # Run locally: fastapi dev app/main.py
 #
@@ -20,7 +22,19 @@ ch.setFormatter(formatter)
 logger.addHandler(ch)
 
 # Every endpoint requires the X-API-Key header (dependencies.require_api_key).
-app = FastAPI(docs_url=None, redoc_url=None, dependencies=[Depends(require_api_key)])
+@asynccontextmanager
+async def lifespan(app):
+    # Load the Hebrew/Greek word notes before taking requests, so no search waits for it.
+    # Skipped when the dbs aren't there (e.g. the Docker build's test run).
+    try:
+        search_service.word_notes()
+        logger.info("Loaded Hebrew/Greek word notes for search")
+    except Exception as e:
+        logger.error(f"Couldn't preload word notes, first search will load them: {e}")
+    yield
+
+
+app = FastAPI(docs_url=None, redoc_url=None, dependencies=[Depends(require_api_key)], lifespan=lifespan)
 
 app.include_router(search.router)
 app.include_router(passages.router)
