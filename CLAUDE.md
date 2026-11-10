@@ -66,6 +66,11 @@ docker compose -f docker-compose.local.yml up --build   # same image as prod, on
   (`DATA_DIR`), and there's no SSH access to that server.
 - Editing a local db doesn't reach prod, so fix data differences in code. Example:
   `BOOK_NAME_FIXES` in `app/services/passages.py` bridges "Psalm" and "Psalms".
+- Text search reads Hebrew/Greek glosses from `search.word_notes()`, which loads both dbs into
+  memory once at startup and is never cleared. After `hebrew.db` or `greek.db` change, restart the
+  API (or redeploy) before text search shows it. Verse lookups and `/search_def` read the dbs directly.
+- The server reads the dbs far slower than a Mac (about 4s vs 0.6s for the startup load), so keep
+  per-request work off the big dbs and time changes in the Coolify logs, not just locally.
 - Never read keys or env values from Coolify. Reading logs and deployment status is fine.
 
 ## Git
