@@ -75,7 +75,7 @@ def search(term, book=None):
     over 10,000 hits (checked after page 1, so a huge search costs only one request).
 
     The ESV API can't limit a search to one book, so `book` filters the rows afterward, with the
-    same case-insensitive "ends with" match as the SQL search. None or "" keeps every book.
+    same case-insensitive whole-name match as the SQL search. None or "" keeps every book.
     The 10,000 check runs before that filter, so it counts hits across the whole Bible.
     """
     headers = {'Authorization': 'Token %s' % API_KEY}
@@ -97,5 +97,5 @@ def search(term, book=None):
             rows.append({'book': result_book, 'chapter': int(chapter), 'verse': int(verse), 'text': result['content']})
         page += 1
     if book:
-        rows = [row for row in rows if row['book'].lower().endswith(book.lower())]
+        rows = [row for row in rows if row['book'].lower() == book.lower()]
     return rows

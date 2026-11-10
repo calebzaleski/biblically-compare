@@ -143,6 +143,15 @@ def test_kjv_search_word_not_in_book_is_empty(search_fn):
 
 
 @needs_dbs
+@pytest.mark.parametrize("search_fn", [search.search_content_strict, search.search_content_loose], ids=["strict", "loose"])
+def test_kjv_search_book_is_whole_name(search_fn):
+    """"John" means the Gospel only: "propitiation" is in 1 John and Romans but not John."""
+    engine = translations.TRANSLATIONS["kjv"]["engine"]
+    assert search_fn("propitiation", engine, "kjv", "John").results == []
+    assert books_in(search_fn("propitiation", engine, "kjv", "1 John")) == {"1 John"}
+
+
+@needs_dbs
 def test_kjv_search_loose_retry_keeps_book():
     """When loose search retries with the word ending trimmed, it stays inside the book."""
     engine = translations.TRANSLATIONS["kjv"]["engine"]

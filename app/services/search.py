@@ -46,7 +46,7 @@ def _translation_matches(search_term, engine, translation, book) -> pd.DataFrame
                         FROM verses
                                  JOIN books ON verses.book_id = books.id
                         WHERE verses.text LIKE :text AND books.name LIKE :book"""),
-                       con=engine, params={"text": f"%{search_term}%", "book": f"%{book}" if book else "%"})
+                       con=engine, params={"text": f"%{search_term}%", "book": book if book else "%"})
 
 
 def _content_response(translation_df, pattern, translation) -> schema.ContentSearchResponse:

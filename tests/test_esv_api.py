@@ -78,6 +78,12 @@ def test_esv_search_psalms_filter_uses_returned_name():
     assert [(r['book'], r['chapter'], r['verse']) for r in esv.search("Melchizedek", "Psalms")] == [('Psalms', 110, 4)]
 
 
+def test_esv_search_book_is_whole_name():
+    """"John" means the Gospel only: "propitiation" is in 1 John but not John."""
+    assert esv.search("propitiation", "John") == []
+    assert {r['book'] for r in esv.search("propitiation", "1 John")} == {'1 John'}
+
+
 def test_esv_search_word_not_in_book_is_empty():
     assert esv.search("Melchizedek", "Exodus") == []
 
