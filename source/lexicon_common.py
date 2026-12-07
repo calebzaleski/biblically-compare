@@ -31,7 +31,7 @@ _VARIANTS = {
     "Matt": "Mat", "Mark": "Mrk", "Luke": "Luk", "John": "Jhn", "Acts": "Act", "1Cor": "1Co",
     "1Pet": "1Pe", "1Tim": "1Ti", "Phil": "Php", "Jude": "Jud", "Pss": "Psa", "PSS": "Psa",
     "1Jo": "1Jn", "2Jo": "2Jn", "3Jo": "3Jn", "Rth": "Rut", "Son": "Sng", "Eze": "Ezk",
-    "Joe": "Jol", "Joh": "Jhn", "Jam": "Jas", "Mar": "Mrk", "Phi": "Php",
+    "Joe": "Jol", "Joh": "Jhn", "Jam": "Jas", "Mar": "Mrk", "Phi": "Php", "Nah": "Nam",
 }
 
 BOOK_NUMBERS = {abbr: i for i, (abbr, _) in enumerate(_CANON, start=1)}

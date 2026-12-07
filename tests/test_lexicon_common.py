@@ -15,7 +15,7 @@ def test_book_numbers():
     assert BOOK_NUMBERS["Gen"] == 1 and BOOK_NUMBERS["Mal"] == 39
     assert BOOK_NUMBERS["Mat"] == 40 and BOOK_NUMBERS["Jhn"] == 43 and BOOK_NUMBERS["Rev"] == 66
     for abbr, n in [("Matt", 40), ("1Jo", 62), ("Pss", 19), ("PSS", 19), ("Rth", 8), ("Son", 22),
-                    ("Eze", 26), ("Joh", 43), ("Jam", 59), ("Phi", 50), ("Mar", 41)]:
+                    ("Eze", 26), ("Joh", 43), ("Jam", 59), ("Phi", 50), ("Mar", 41), ("Nah", 34)]:
         assert BOOK_NUMBERS[abbr] == n, abbr
     assert "Sir" not in BOOK_NUMBERS and "Tim" not in BOOK_NUMBERS and "3Ki" not in BOOK_NUMBERS
 
