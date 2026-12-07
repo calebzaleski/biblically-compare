@@ -19,6 +19,9 @@ class WordInfo(BaseModel):
     pos: Optional[str] = None
     short_gloss: Optional[str] = None
     definition: Optional[str] = None
+    word_ref: Optional[str] = None
+    language: Optional[str] = None
+    lexicon_id: Optional[str] = None
 
 
 class Verse(BaseModel):

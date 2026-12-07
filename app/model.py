@@ -36,6 +36,10 @@ class WordInfo(Base):
     pos = Column(String(120))
     short_gloss = Column(String(150))
     definition = Column(Text)
+    # schema v2 (see db_info): 'book.chapter.verse.word', hebrew/aramaic/greek, -> lexicon.id
+    word_ref = Column(String(20))
+    language = Column(String(10))
+    lexicon_id = Column(String(20))
 
 
 # greek.db's word_info table is identical in shape except for its word-text
@@ -61,6 +65,10 @@ class GreekWordInfo(GreekBase):
     pos = Column(String(120))
     short_gloss = Column(String(150))
     definition = Column(Text)
+    # schema v2 (see db_info): 'book.chapter.verse.word', hebrew/aramaic/greek, -> lexicon.id
+    word_ref = Column(String(20))
+    language = Column(String(10))
+    lexicon_id = Column(String(20))
 
     @property
     def original(self):

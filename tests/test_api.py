@@ -338,3 +338,20 @@ def test_quiz_returns_a_real_book():
     assert set(body) == {"book", "testament", "author"}
     assert body["testament"] in ("OT", "NT")
     assert body in quiz.BIBLE_BOOKS
+
+
+# ---------- lexicon fields on words (schema v2 dbs) ----------
+
+def _word(r, position):
+    return next(w for w in r.json()["wordinfo"] if w["position"] == position)
+
+
+@needs_dbs
+def test_verse_words_have_lexicon_fields():
+    r = post("/verse", book="John", chapter=3, verse=16, translation="kjv")
+    assert r.status_code == 200
+    w = _word(r, 3)
+    assert (w["word_ref"], w["language"], w["lexicon_id"]) == ("43.3.16.3", "greek", "AS:G0025")
+    r = post("/verse", book="Genesis", chapter=1, verse=1, translation="kjv")
+    w = _word(r, 1)
+    assert (w["word_ref"], w["language"], w["lexicon_id"]) == ("1.1.1.2", "hebrew", "BDB:H1254")
