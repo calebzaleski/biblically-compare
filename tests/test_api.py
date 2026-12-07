@@ -14,6 +14,8 @@ Db-backed tests skip themselves when kjv.db / hebrew.db / greek.db aren't in DAT
 (e.g. during the Docker build). Auth, /translations, /quiz and routing tests always run.
 """
 import os
+import unicodedata
+
 import pytest
 from fastapi.testclient import TestClient
 from app import dependencies
@@ -355,3 +357,40 @@ def test_verse_words_have_lexicon_fields():
     r = post("/verse", book="Genesis", chapter=1, verse=1, translation="kjv")
     w = _word(r, 1)
     assert (w["word_ref"], w["language"], w["lexicon_id"]) == ("1.1.1.2", "hebrew", "BDB:H1254")
+
+
+# ---------- /lexicon ----------
+
+@needs_dbs
+def test_lexicon_greek_entry():
+    r = post("/lexicon", id="AS:G0025")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["id"] == "AS:G0025" and body["source"] == "AS" and body["entry"] == "G0025"
+    nfc = lambda t: unicodedata.normalize("NFC", t)  # the lexicon uses ά (U+1F71), not ά (U+03AC)
+    assert nfc(body["headword"]) == nfc("ἀγαπάω")
+    assert body["definition_json"]["headline"] == "to love"
+    assert nfc(body["definition"]).startswith(nfc("ἀγαπάω"))
+
+
+@needs_dbs
+def test_lexicon_hebrew_entry():
+    r = post("/lexicon", id="BDB:H1254")
+    assert r.status_code == 200
+    assert r.json()["definition_json"]["headline"] == "shape, create"
+
+
+@needs_dbs
+@pytest.mark.parametrize("entry_id", ["BDB:H99999999", "as:G0025", "G0025", "XX:G0025"])
+def test_lexicon_unknown_id_is_404(entry_id):
+    r = post("/lexicon", id=entry_id)
+    assert r.status_code == 404
+    assert r.json() == {"detail": "LEXICON_ENTRY_NOT_FOUND"}
+
+
+def test_lexicon_missing_id_is_422():
+    assert_missing_param(post("/lexicon"), "id")
+
+
+def test_lexicon_wrong_key_is_401():
+    assert post("/lexicon", headers={"x-api-key": "wrong"}, id="AS:G0025").status_code == 401

@@ -83,3 +83,11 @@ class ContentSearchResponse(BaseModel):
 class TranslationInfo(BaseModel):
     code: str
     label: str
+
+class LexiconEntry(BaseModel):
+    id: str
+    source: str
+    entry: str
+    headword: Optional[str] = None
+    definition: Optional[str] = None
+    definition_json: Optional[dict] = None

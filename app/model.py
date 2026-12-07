@@ -73,3 +73,18 @@ class GreekWordInfo(GreekBase):
     @property
     def original(self):
         return self.greek
+
+
+# Both dbs (schema v2) hold a `lexicon` table of the same shape: each dictionary entry once, with
+# its full text and a structured definition_json (a JSON string). Words point to it by lexicon_id.
+LexiconBase = declarative_base()
+
+
+class Lexicon(LexiconBase):
+    __tablename__ = 'lexicon'
+    id = Column(String(20), primary_key=True)   # 'AS:G0025' (greek.db) / 'BDB:H1254' (hebrew.db)
+    source = Column(String(10), nullable=False)
+    entry = Column(String(10), nullable=False)
+    headword = Column(String(80))
+    definition = Column(Text)
+    definition_json = Column(Text)

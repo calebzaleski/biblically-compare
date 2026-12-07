@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 from .dependencies import require_api_key
-from .routers import admin, passages, quiz, search, translations
+from .routers import admin, lexicon, passages, quiz, search, translations
 from .services import search as search_service
 
 # Run locally: fastapi dev app/main.py
@@ -41,3 +41,4 @@ app.include_router(passages.router)
 app.include_router(translations.router)
 app.include_router(admin.router)
 app.include_router(quiz.router)
+app.include_router(lexicon.router)
