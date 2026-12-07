@@ -6,13 +6,24 @@ structured like hebrew.db: books / verses / word_info.
 Only word-occurrences flagged as present in the Nestle-Aland / "Ancient"
 reading (the 'N'/'n' flag) are kept, so the resulting text approximates
 the modern critical text (MGNT/NA-equivalent) rather than TR or Byzantine.
+
+Writes build/greek.db (never the live ./greek.db). Each Abbott-Smith entry is stored once in the
+`lexicon` table (full text + structured definition_json); words point to it with lexicon_id.
+Run from the repo root:  .venv/bin/python -m source.Greek.build_greek_db
 """
+import datetime
+import hashlib
+import json
 import os
 import re
 import sqlite3
 
+from ..greek_definition import greek_plain_text, parse_greek_definition
+from ..lexicon_common import BOOK_NUMBERS, make_word_ref
+
 SOURCE_DIR = os.path.dirname(os.path.abspath(__file__))
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(SOURCE_DIR)), "greek.db")
+REPO_DIR = os.path.dirname(os.path.dirname(SOURCE_DIR))
+DB_PATH = os.path.join(REPO_DIR, "build", "greek.db")
 
 TAGNT_FILES = [
     "TAGNT Mat-Jhn - Translators Amalgamated Greek NT - STEPBible.org CC-BY.txt",
@@ -61,7 +72,7 @@ def in_disputed_range(book_abbr, chapter, verse):
 
 
 def load_lexicon():
-    """eStrong -> (headword, transliteration, morph, gloss, definition)"""
+    """eStrong -> (headword, transliteration, morph, gloss, definition, raw_html)"""
     lexicon = {}
     path = os.path.join(SOURCE_DIR, TBESG_FILE)
     with open(path, encoding="utf-8") as f:
@@ -72,24 +83,25 @@ def load_lexicon():
             estrong = cols[0].strip()
             if not re.match(r"^[GH]\d+$", estrong):
                 continue
-            headword, translit, morph, gloss, definition = cols[3], cols[4], cols[5], cols[6], cols[7]
-            definition = TAG_RE.sub(" ", definition)
-            definition = re.sub(r"\s+", " ", definition).strip()
-            lexicon[estrong] = (headword.strip(), translit.strip(), morph.strip(), gloss.strip(), definition)
+            headword, translit, morph, gloss, raw = cols[3], cols[4], cols[5], cols[6], cols[7]
+            definition = greek_plain_text(raw)
+            lexicon[estrong] = (headword.strip(), translit.strip(), morph.strip(), gloss.strip(), definition, raw)
     return lexicon
 
 
 def lexicon_lookup(lexicon, strongs):
+    """-> (matched key, entry) or None"""
     if strongs in lexicon:
-        return lexicon[strongs]
+        return strongs, lexicon[strongs]
     m = STRONG_SUFFIX_RE.match(strongs)
     if m and m.group(1) in lexicon:
-        return lexicon[m.group(1)]
+        return m.group(1), lexicon[m.group(1)]
     return None
 
 
 def parse_tagnt(lexicon):
-    # (book_abbr, chapter, verse) -> list of (position, greek, translit, gloss, strongs, headword, short_gloss, morph)
+    # (book_abbr, chapter, verse) -> list of
+    #   (position, greek, translit, gloss, strongs, headword, short_gloss, morph, definition, lexicon_key)
     verses = {}
     disputed_verses = set()
     for filename in TAGNT_FILES:
@@ -131,21 +143,23 @@ def parse_tagnt(lexicon):
                 else:
                     headword, short_gloss = headword_gloss, None
 
-                lex = lexicon_lookup(lexicon, strongs.strip())
-                definition = lex[4] if lex else None
+                found = lexicon_lookup(lexicon, strongs.strip())
+                definition = found[1][4] if found else None
+                lexicon_key = found[0] if found and definition else None
 
                 key = (book_abbr, chapter, verse)
                 verses.setdefault(key, []).append((
                     int(position), greek, translit, translation.strip(),
                     strongs.strip(), headword.strip(), short_gloss.strip() if short_gloss else None,
-                    morph.strip() if morph else None, definition,
+                    morph.strip() if morph else None, definition, lexicon_key,
                 ))
                 if disputed:
                     disputed_verses.add(key)
     return verses, disputed_verses
 
 
-def build_db(verses, disputed_verses):
+def build_db(verses, disputed_verses, lexicon):
+    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
     if os.path.exists(DB_PATH):
         os.remove(DB_PATH)
     conn = sqlite3.connect(DB_PATH)
@@ -182,8 +196,26 @@ def build_db(verses, disputed_verses):
             pos VARCHAR(120),
             short_gloss VARCHAR(150),
             definition TEXT,
+            word_ref VARCHAR(20),
+            language VARCHAR(10),
+            lexicon_id VARCHAR(20),
             PRIMARY KEY (id),
-            FOREIGN KEY(verse_id) REFERENCES verses (id)
+            FOREIGN KEY(verse_id) REFERENCES verses (id),
+            FOREIGN KEY(lexicon_id) REFERENCES lexicon (id)
+        );
+        CREATE TABLE lexicon (
+            id VARCHAR(20) NOT NULL,
+            source VARCHAR(10) NOT NULL,
+            entry VARCHAR(10) NOT NULL,
+            headword VARCHAR(80),
+            definition TEXT,
+            definition_json TEXT,
+            PRIMARY KEY (id)
+        );
+        CREATE TABLE db_info (
+            key TEXT NOT NULL,
+            value TEXT,
+            PRIMARY KEY (key)
         );
     """)
 
@@ -194,6 +226,7 @@ def build_db(verses, disputed_verses):
 
     verse_id = 1
     word_id = 1
+    used_keys = set()
     for (book_abbr, chapter, verse_num), words in sorted(
             verses.items(), key=lambda kv: (BOOK_ORDER.index(kv[0][0]), kv[0][1], kv[0][2])):
         words.sort(key=lambda w: w[0])
@@ -203,21 +236,61 @@ def build_db(verses, disputed_verses):
             "INSERT INTO verses (id, book_id, chapter, verse, text, verified) VALUES (?, ?, ?, ?, ?, ?)",
             (verse_id, book_ids[book_abbr], chapter, verse_num, text, verified),
         )
-        for position, greek, translit, gloss, strongs, headword, short_gloss, morph, definition in words:
+        for (position, greek, translit, gloss, strongs, headword, short_gloss, morph, definition,
+             lexicon_key) in words:
+            word_ref = make_word_ref(BOOK_NUMBERS[book_abbr], chapter, verse_num, position)
+            lexicon_id = f"AS:{lexicon_key}" if lexicon_key else None
             cur.execute(
                 """INSERT INTO word_info
                    (id, verse_id, position, greek, transliteration, gloss, parsing, morph,
-                    segmented, strongs, headword, pos, short_gloss, definition)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    segmented, strongs, headword, pos, short_gloss, definition,
+                    word_ref, language, lexicon_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (word_id, verse_id, position, greek, translit, gloss, morph, morph,
-                 None, strongs, headword, morph, short_gloss, definition),
+                 None, strongs, headword, morph, short_gloss, definition,
+                 word_ref, "greek", lexicon_id),
             )
+            if lexicon_key:
+                used_keys.add(lexicon_key)
             word_id += 1
         verse_id += 1
+
+    for key in sorted(used_keys):
+        headword, _, _, gloss, definition, raw = lexicon[key]
+        cur.execute("INSERT INTO lexicon (id, source, entry, headword, definition, definition_json) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (f"AS:{key}", "AS", key, headword, definition,
+                     json.dumps(parse_greek_definition(raw, gloss), ensure_ascii=False)))
+    cur.execute("CREATE UNIQUE INDEX ix_word_info_word_ref ON word_info (word_ref)")
+    cur.execute("CREATE INDEX ix_word_info_lexicon_id ON word_info (lexicon_id)")
+    write_db_info(cur)
 
     conn.commit()
     conn.close()
     print(f"Wrote {verse_id - 1} verses and {word_id - 1} words to {DB_PATH}")
+    print(f"lexicon rows: {len(used_keys)}")
+
+
+def _sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def write_db_info(cur):
+    sources = [{"file": name, "sha256": _sha256(os.path.join(SOURCE_DIR, name))}
+               for name in TAGNT_FILES + [TBESG_FILE]]
+    info = {
+        "built_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "builder": "source/Greek/build_greek_db.py",
+        "sources": json.dumps(sources, ensure_ascii=False),
+        "lexicon": "Abbott-Smith via STEPBible TBESG",
+        "word_ref_format": "book.chapter.verse.word, numbers only, word from 1",
+        "schema_version": "2",
+    }
+    cur.executemany("INSERT INTO db_info (key, value) VALUES (?, ?)", info.items())
 
 
 if __name__ == "__main__":
@@ -225,4 +298,4 @@ if __name__ == "__main__":
     print(f"Loaded {len(lexicon)} lexicon entries")
     verses, disputed_verses = parse_tagnt(lexicon)
     print(f"Parsed {len(verses)} verses ({len(disputed_verses)} disputed, included but unverified)")
-    build_db(verses, disputed_verses)
+    build_db(verses, disputed_verses, lexicon)
