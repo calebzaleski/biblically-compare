@@ -22,6 +22,7 @@ app/
     passages.py      /verse, /verses, /chapter
     translations.py  /translations
     quiz.py          /quiz
+    lexicon.py       /lexicon (one dictionary entry by lexicon_id)
     admin.py         /test (runs pytest from the repo root)
   services/        logic behind the routers
     passages.py      request flow for passages (see "REQUEST FLOW" comment), BOOK_NAME_FIXES, NT_BOOKS
@@ -81,6 +82,8 @@ docker compose -f docker-compose.local.yml up --build   # same image as prod, on
   Rebuild with `.venv/bin/python -m source.Greek.build_greek_db` / `-m source.Hebrew.build_hebrew_db`
   (output in `build/`, never the live files), check with `-m source.check_build greek|hebrew`; Caleb copies
   them to the server. Process these files in scripts that print short summaries, not into chat.
+- The API needs these v2 dbs (it selects the new columns). The repo-root greek.db/hebrew.db are still v1,
+  so run db-backed tests locally with `DATA_DIR=build` until they're swapped.
 - Never read keys or env values from Coolify. Reading logs and deployment status is fine.
 
 ## Git

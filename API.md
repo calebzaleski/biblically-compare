@@ -113,6 +113,13 @@ any test fails (still HTTP 200). 504 if the run takes over 120s.
 No params. **Returns:** one random book (not a schema model):
 `{"book": "Genesis", "testament": "OT", "author": "Moses"}`
 
+### `POST /lexicon`
+One dictionary entry, loaded when someone taps a word (definitions aren't inside verse replies, to keep
+them small). **Params:** `id` (required): a word's `lexicon_id`, e.g. `AS:G0025` (Abbott-Smith, greek.db)
+or `BDB:H1254` (Brown-Driver-Briggs, hebrew.db). **Returns:** `LexiconEntry`.
+**Errors:** 404 `{"detail": "LEXICON_ENTRY_NOT_FOUND"}` for an unknown id or prefix (prefix is case-sensitive);
+422 when `id` is missing.
+
 ---
 
 ## Response schemas (`app/schema.py`)
@@ -139,6 +146,21 @@ One original-language word in a verse.
 | `position` | int (word order in verse) |
 | `original` | str (Hebrew or Greek word) |
 | `transliteration`, `gloss`, `parsing`, `morph`, `segmented`, `strongs`, `headword`, `pos`, `short_gloss`, `definition` | str \| null |
+| `word_ref` | str \| null: `book.chapter.verse.word`, numbers only (book 1-66, word from 1), e.g. `43.3.16.3` |
+| `language` | str \| null: `hebrew`, `aramaic` or `greek` |
+| `lexicon_id` | str \| null: the word's dictionary entry for `POST /lexicon`; null when it has no definition |
+
+`definition` is the old plain text (Hebrew cut at 600 chars); use `POST /lexicon` for the full entry.
+
+### `LexiconEntry`
+| Field | Type | Notes |
+|---|---|---|
+| `id` | str | `AS:G0025` / `BDB:H1254` |
+| `source` | str | `AS` or `BDB` |
+| `entry` | str | the dictionary's own number (`G0025`, `H1254`); can differ from a word's `strongs` |
+| `headword` | str \| null | |
+| `definition` | str \| null | full plain text |
+| `definition_json` | object \| null | `{headline, intro, groups: [{label, title, senses: [{label, text, refs: [{ref, display}], senses}]}], notes}`. `ref` is `book.chapter.verse` (null for books outside the 66); refs in each sense are in Bible order |
 
 ### `VerseResponse`
 What `/verse`, `/verses`, `/chapter` return (per verse).
