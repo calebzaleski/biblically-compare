@@ -6,3 +6,5 @@
 /main.log
 .gitignore
 /.dockerignore
+/build/
+/.superpowers/
