@@ -30,7 +30,11 @@ app/
     translations.py  registry of db-backed translations
     quiz.py          quiz data
 tests/             pytest suite
-source/            raw Hebrew/Greek data and the Greek db builder; not in the Docker image
+source/            raw Hebrew/Greek data and the db builders; not in the Docker image
+  Greek/build_greek_db.py    builds build/greek.db from STEPBible TAGNT + TBESG
+  Hebrew/build_hebrew_db.py  copies hebrew.db to build/ and adds full BDB definitions
+  greek_definition.py, bdb_definition.py  turn dictionary entries into definition_json
+  check_build.py             compares build/*.db with the live-copy dbs, prints PASS/FAIL
 ```
 
 New endpoints go in `app/routers/`, with their logic in `app/services/`. Inside `app/` use relative
@@ -71,6 +75,12 @@ docker compose -f docker-compose.local.yml up --build   # same image as prod, on
   API (or redeploy) before text search shows it. Verse lookups and `/search_def` read the dbs directly.
 - The server reads the dbs far slower than a Mac (about 4s vs 0.6s for the startup load), so keep
   per-request work off the big dbs and time changes in the Coolify logs, not just locally.
+- Both dbs (schema_version 2 in `db_info`) add `word_info.word_ref` (`book.chapter.verse.word`, numbers
+  only), `language`, and `lexicon_id` -> `lexicon(id)`, a table holding each dictionary entry once with
+  its full text and `definition_json`. `word_info.definition` keeps the old text (Hebrew cut at 600 chars).
+  Rebuild with `.venv/bin/python -m source.Greek.build_greek_db` / `-m source.Hebrew.build_hebrew_db`
+  (output in `build/`, never the live files), check with `-m source.check_build greek|hebrew`; Caleb copies
+  them to the server. Process these files in scripts that print short summaries, not into chat.
 - Never read keys or env values from Coolify. Reading logs and deployment status is fine.
 
 ## Git
