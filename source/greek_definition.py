@@ -63,8 +63,9 @@ def parse_greek_definition(raw, headline):
         if depth == 0:
             out.append(body[pos:m.start()])
         if m.group(1) is not None:
-            ref_lists.append(parse_ref_list(html.unescape(m.group(1))))
-            out.append(f"\x00{len(ref_lists) - 1}\x00")
+            if depth == 0:  # a link inside another link is a typo in the source; the outer one is right
+                ref_lists.append(parse_ref_list(html.unescape(m.group(1))))
+                out.append(f"\x00{len(ref_lists) - 1}\x00")
             depth += 1
         elif depth:
             depth -= 1

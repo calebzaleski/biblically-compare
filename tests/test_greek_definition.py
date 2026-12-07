@@ -84,3 +84,13 @@ def test_nested_broken_ref_does_not_crash():
 
 def test_plain_text_matches_today():
     assert greek_plain_text(tbesg("G0025")) == current_greek_db_definition("G0025")
+
+
+def test_link_inside_a_link_is_ignored():
+    # TBESG G0025 has "<ref='2Ti.4.8, 10'>II <ref='Tim.4.8'>Tim 4:8</ref>..." -- the outer link is
+    # right; the inner "Tim" has no 1/2 and showed as an unlinked "Tim 4:8".
+    d = parse_greek_definition(tbesg("G0025"), "to love")
+    refs = [r for g in d["groups"] for s in g["senses"] for r in s["refs"]]
+    assert {"ref": "55.4.8", "display": "2Ti 4:8"} in refs
+    assert {"ref": "55.4.10", "display": "2Ti 4:10"} in refs
+    assert not [r for r in refs if r["display"].startswith("Tim")]
