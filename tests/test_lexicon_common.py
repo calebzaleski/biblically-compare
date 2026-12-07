@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("source.lexicon_common")
 
 from source.lexicon_common import (  # noqa: E402
-    BOOK_NUMBERS, book_number_by_name, make_word_ref, norm, parse_ref_list, ref_sort_key,
+    BOOK_NUMBERS, book_number_by_name, make_word_ref, norm, parse_ref_list, ref_sort_key, sorted_unique_refs,
 )
 
 
@@ -53,3 +53,12 @@ def test_ref_sort_key():
 
 def test_norm():
     assert norm("a  , b ;c\n d") == "a, b;c d"
+
+
+def test_sorted_unique_refs_drops_repeats():
+    refs = [{"ref": "1.10.10", "display": "Gen 10:10"}, {"ref": "1.1.1", "display": "Gen 1:1"},
+            {"ref": "1.10.10", "display": "Gen 10:10"}, {"ref": None, "display": "Sir 3:4"},
+            {"ref": None, "display": "Sir 3:4"}]
+    assert sorted_unique_refs(refs) == [{"ref": "1.1.1", "display": "Gen 1:1"},
+                                        {"ref": "1.10.10", "display": "Gen 10:10"},
+                                        {"ref": None, "display": "Sir 3:4"}]

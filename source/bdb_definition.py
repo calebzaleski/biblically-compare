@@ -16,7 +16,7 @@ import json
 import re
 import sys
 
-from .lexicon_common import BOOK_NUMBERS, ref_sort_key
+from .lexicon_common import BOOK_NUMBERS, sorted_unique_refs
 
 _TAG_RE = re.compile(r"<[^>]+>")
 _PARA_RE = re.compile(r"<p>(.*?)</p>", re.S)
@@ -62,7 +62,7 @@ def _ref(href):
 
 
 def _sense(label, text="", refs=None):
-    return {"label": label, "text": text, "refs": sorted(refs or [], key=ref_sort_key), "senses": []}
+    return {"label": label, "text": text, "refs": sorted_unique_refs(refs or []), "senses": []}
 
 
 def parse_bdb_definition(raw):
@@ -119,12 +119,12 @@ def parse_bdb_definition(raw):
                 if refs:
                     last_intro = groups[-1]["senses"]
                     if last_intro and last_intro[0]["label"] is None:
-                        last_intro[0]["refs"] = sorted(last_intro[0]["refs"] + refs, key=ref_sort_key)
+                        last_intro[0]["refs"] = sorted_unique_refs(last_intro[0]["refs"] + refs)
                     else:
                         last_intro.insert(0, _sense(None, refs=refs))
             else:
                 last["text"] = (last["text"] + " " + full_text).strip()
-                last["refs"] = sorted(last["refs"] + refs, key=ref_sort_key)
+                last["refs"] = sorted_unique_refs(last["refs"] + refs)
     return {"headline": headline, "intro": " ".join(p for p in intro_parts if p),
             "groups": groups, "notes": None}
 

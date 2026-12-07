@@ -13,7 +13,7 @@ import html
 import re
 import sys
 
-from .lexicon_common import parse_ref_list, ref_sort_key
+from .lexicon_common import parse_ref_list, sorted_unique_refs
 
 TAG_RE = re.compile(r"<[^>]+>")
 _RE_BLOCK_RE = re.compile(r"<re>(.*?)</re>", re.S)
@@ -41,7 +41,7 @@ def _clean(fragment):
 
 
 def _sense(label, text="", refs=None):
-    return {"label": label, "text": text, "refs": sorted(refs or [], key=ref_sort_key), "senses": []}
+    return {"label": label, "text": text, "refs": sorted_unique_refs(refs or []), "senses": []}
 
 
 def _kind(label):

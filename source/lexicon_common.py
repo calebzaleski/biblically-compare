@@ -103,3 +103,14 @@ def norm(text):
     """Collapse whitespace and drop spaces before , ; : . ) so differently spaced texts compare equal."""
     text = re.sub(r"\s+", " ", text or "").strip()
     return _SPACE_BEFORE_PUNCT_RE.sub(r"\1", text)
+
+
+def sorted_unique_refs(refs):
+    """Refs in Bible order with repeats (same ref and display) removed."""
+    seen, out = set(), []
+    for r in sorted(refs, key=ref_sort_key):
+        k = (r["ref"], r["display"])
+        if k not in seen:
+            seen.add(k)
+            out.append(r)
+    return out

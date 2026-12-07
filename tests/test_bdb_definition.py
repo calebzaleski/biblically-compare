@@ -73,3 +73,8 @@ def test_no_html_left(bdb):
 @pytest.mark.parametrize("entry", ["H1254", "H430", "H853"])
 def test_plain_text_lines_up_with_today(bdb, entry):
     assert norm(bdb_plain_text(bdb[entry])).startswith(norm(current_hebrew_db_definition(entry)))
+
+
+def test_refs_unique_within_a_sense(bdb):
+    for s in _all_senses(parse_bdb_definition(bdb["H7225"])):
+        assert len(s["refs"]) == len({(r["ref"], r["display"]) for r in s["refs"]})
