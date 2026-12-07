@@ -19,7 +19,7 @@ import sys
 from .lexicon_common import BOOK_NUMBERS, sorted_unique_refs
 
 _TAG_RE = re.compile(r"<[^>]+>")
-_PARA_RE = re.compile(r"<p>(.*?)</p>", re.S)
+_PARA_RE = re.compile(r"<p\b[^>]*>(.*?)</p>", re.S)   # some are <p style="sub1">
 _LEAD_BOLD_RE = re.compile(r"^\s*<b>(.*?)</b>", re.S)
 _LINK_RE = re.compile(r"<a href='bible://([^']*)'>.*?</a>", re.S)
 _HREF_RE = re.compile(r"^([1-3]?[A-Za-z]+)\.(\d+)\.(\d+)$")
@@ -101,13 +101,15 @@ def parse_bdb_definition(raw):
             last = _sense(letter.strip(), text, refs)
             current["senses"].append(last)
             groups[-1]["senses"].append(current)
-        elif i > 0 and re.fullmatch(r"[a-z]\.", label):
-            last = _sense(label, text, refs)
+        elif i > 0 and re.fullmatch(r"[a-z]\.?", label):
+            last = _sense(label.rstrip(".") + ".", text, refs)
             (current["senses"] if current else groups[-1]["senses"]).append(last)
         elif i > 0 and label and not re.search(r"\d", label) and len(label) <= 20:
             if len(groups) == 1 and not groups[0]["senses"]:
                 groups.pop()
-            groups.append({"label": None, "title": label, "senses": []})
+            roman = re.fullmatch(r"[IVX]+\.?", label)
+            groups.append({"label": label.rstrip(".") + "." if roman else None,
+                           "title": None if roman else label, "senses": []})
             current = None
             last = _sense(None, text, refs) if (text or refs) else None
             if last:

@@ -18,7 +18,28 @@ DB_INFO_KEYS = {"built_at", "builder", "sources", "lexicon", "word_ref_format", 
 JSON_KEYS = {"headline", "intro", "groups", "notes"}
 WORD_REF_RE = re.compile(r"^\d{1,2}\.\d+\.\d+\.\d+$")
 
+MIN_COVERAGE = 0.9
+# Book names BDB / Abbott-Smith write as link text; the parser moves them into refs.
+REF_WORDS = {"1John", "Acts", "Amos", "Deut", "Eccl", "Exod", "Ezek", "Ezra", "Hosea", "James", "Joel",
+             "John", "Jonah", "Josh", "Judg", "Luke", "Mark", "Matt", "Micah", "Nahum", "Phil", "Prov",
+             "Ruth", "Song", "Titus", "Zech", "Zeph", "Esdra", "Jdth", "Joshua", "Macc", "also"}
+_WORD_RE = re.compile(r"[^\W\d_]{4,}")
+
 failed = False
+
+
+def _words(text):
+    return _WORD_RE.findall(text or "")
+
+
+def _json_text(d):
+    parts = [d["intro"] or "", d["notes"] or "", d["headline"] or ""] + [g["title"] or "" for g in d["groups"]]
+    stack = [s for g in d["groups"] for s in g["senses"]]
+    while stack:
+        s = stack.pop()
+        stack.extend(s["senses"])
+        parts.append(s["text"])
+    return " ".join(parts)
 
 
 def report(name, ok, count, samples=()):
@@ -102,6 +123,19 @@ def check(lang, old_dir, new_dir, show):
     report("lexicon_links", not (missing or stray or bad_json),
            f"{n_lex} lexicon rows; missing {len(missing)}, stray {len(stray)}, bad json {len(bad_json)}",
            missing + stray + bad_json)
+
+    # 5b. definition_json keeps the dictionary's words (book names moved into refs don't count)
+    low = []
+    for lid, definition, js in conn.execute("SELECT id, definition, definition_json FROM lexicon"):
+        # [2:]: BDB header "H7072. qanno"; "(with)" is the OCR typo for "(c)" that the parser relabels
+        want = [w for w in _words((definition or "").replace("(with)", ""))[2:] if w not in REF_WORDS]
+        if len(want) < 5:
+            continue
+        have = set(_words(_json_text(json.loads(js))))
+        cov = sum(w in have for w in want) / len(want)
+        if cov < MIN_COVERAGE:
+            low.append((round(cov, 2), lid))
+    report("json_coverage", not low, f"{len(low)} entries under {MIN_COVERAGE:.0%}", sorted(low)[:5])
 
     # 6. foreign keys (word_info.lexicon_id -> lexicon.id, word_info.verse_id -> verses.id, ...)
     fk = conn.execute("PRAGMA main.foreign_key_check").fetchall()

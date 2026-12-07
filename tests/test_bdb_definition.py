@@ -3,6 +3,7 @@
 source/ isn't in the Docker image, so this file skips itself there.
 """
 import os
+import re
 import sqlite3
 
 import pytest
@@ -78,3 +79,22 @@ def test_plain_text_lines_up_with_today(bdb, entry):
 def test_refs_unique_within_a_sense(bdb):
     for s in _all_senses(parse_bdb_definition(bdb["H7225"])):
         assert len(s["refs"]) == len({(r["ref"], r["display"]) for r in s["refs"]})
+
+
+def _json_text(d):
+    parts = [d["intro"]] + [g["title"] or "" for g in d["groups"]]
+    for s in _all_senses(d):
+        parts.append(s["text"])
+    return " ".join(parts)
+
+
+def test_styled_paragraphs_are_kept(bdb):
+    # <p style="sub1"> paragraphs hold the meaning for entries like shophar and YHWH
+    assert "horn" in _json_text(parse_bdb_definition(bdb["H7782"]))
+    assert "proper name of the God of Israel" in _json_text(parse_bdb_definition(bdb["H3068"]))
+
+
+def test_undotted_letters_are_sub_senses_not_headings(bdb):
+    for entry in ("H1", "H3117"):
+        d = parse_bdb_definition(bdb[entry])
+        assert not any(re.fullmatch(r"[a-z]\.?", g["title"] or "") for g in d["groups"]), entry
