@@ -49,19 +49,39 @@ live databases or the server; downloading anything.
    words; no new file to deploy.
 3. Parse the text in the website. Ruled out: Hebrew is already truncated and Greek bold markers are gone.
 
+## Storage decision (added after sizing)
+
+Copying the full definition and its JSON onto every word row would make hebrew.db about 6 GB (e.g. אֵת's
+entry repeated on 10,937 rows) and slow `/search_def` on the server. So each db gets a `lexicon` table
+with one row per dictionary entry, and words point to it with `lexicon_id`. Approved by Caleb.
+
 ## Changes to `word_info` (both dbs)
 
-Existing columns keep their names, types and values. Only exception: Hebrew `definition` becomes the
-full BDB text (HTML stripped, whitespace collapsed, same style as Greek today).
+Existing columns keep their names, types and values, including Hebrew `definition` (still the
+600-char text, so search and the Swift app are unchanged).
 
 New columns:
 
 | Column | Type | Example | Notes |
 |---|---|---|---|
 | `word_ref` | VARCHAR(20) | `43.3.16.3` | book.chapter.verse.word, numbers only. Book = canonical number (Genesis 1 … Revelation 66). Word counts from 1 in both languages (Hebrew = `position + 1`, Greek = `position`, gaps kept). Unique, indexed. |
-| `language` | VARCHAR(10) | `greek` | `greek`, `hebrew` or `aramaic`. Hebrew vs Aramaic comes from the first letter of the OSHB `morph` code (`H…` / `A…`). |
-| `lexicon_id` | VARCHAR(20) | `AS:G0025`, `BDB:H5922` | The dictionary entry actually used. Greek: the TBESG key that `lexicon_lookup` matched. Hebrew: the `Hnnnn` prefix of the definition. Null when there is no definition. |
-| `definition_json` | TEXT (JSON) | see below | Structured form of the same definition. Null when there is no definition. |
+| `language` | VARCHAR(10) | `greek` | `greek`, `hebrew` or `aramaic`. Hebrew vs Aramaic from the first letter of the OSHB `morph` (`H…` / `A…`). 38,486 Hebrew-side words have no morph: they take the language of the other words in their verse, else `hebrew`. |
+| `lexicon_id` | VARCHAR(20) | `AS:G0025`, `BDB:H5922` | Points to `lexicon.id`. Greek: the TBESG key `lexicon_lookup` matched. Hebrew: the `Hnnnn` prefix of the current definition. Null when there is no definition. Indexed. |
+
+## New `lexicon` table (both dbs)
+
+```
+lexicon(
+  id              VARCHAR(20) PRIMARY KEY,   -- 'AS:G0025' / 'BDB:H5922'
+  source          VARCHAR(10) NOT NULL,      -- 'AS' / 'BDB'
+  entry           VARCHAR(10) NOT NULL,      -- 'G0025' / 'H5922'
+  headword        VARCHAR(80),
+  definition      TEXT,                      -- full plain text, tags stripped, whitespace collapsed
+  definition_json TEXT                       -- see below
+)
+```
+
+Only entries some word points to are stored (about 5,550 Greek, 8,500 Hebrew).
 
 ## `definition_json` shape
 
@@ -104,7 +124,10 @@ Ordering: groups and senses stay in dictionary order (so numbering reads 1, 2, 3
 it makes sense" rule.
 
 Text in `text`/`intro`/`notes` is plain text (tags stripped). Nothing from the dictionary is dropped:
-every piece of the plain `definition` appears somewhere in the JSON.
+every piece of `lexicon.definition` appears somewhere in the JSON.
+
+Refs to books outside the 66 (Sirach, Tobit, 1 Maccabees and other LXX books cited by Abbott-Smith)
+are kept with `"ref": null` and sorted after the canonical ones.
 
 ## New `db_info` table (both dbs)
 
@@ -120,34 +143,38 @@ Rows: `built_at` (ISO time), `builder` (script name), `sources` (file names + SH
 
 - `source/Greek/build_greek_db.py`: keep everything it does; also keep the raw HTML definition long
   enough to build `definition_json`, and add the new columns and `db_info`.
-- `source/Hebrew/build_hebrew_db.py` (new): build hebrew.db from `hebrew_final.json` with the same
-  schema, ids and row order as today's db, then fill full definitions and new columns from `DictBDB.json`.
+- `source/Hebrew/build_hebrew_db.py` (new): copy today's hebrew.db and upgrade the copy (new columns,
+  `lexicon`, `db_info`) from `DictBDB.json`. Builder's call: a from-scratch rebuild isn't possible from
+  `hebrew_final.json` alone, because `verses.text` comes from another file, and the checks require
+  every existing column to stay identical anyway.
 - Shared helpers (book numbers, reference parsing, sense splitting) in `source/lexicon_common.py`.
-- Output goes to new files (e.g. `greek.new.db`, `hebrew.new.db`). The current dbs are never written.
+- Output goes to `build/greek.db` and `build/hebrew.db` (git-ignored). The current dbs are never written.
 - Book-name tables: Greek refs use STEPBible abbreviations (`Mat`, `Jhn`, `1Co`); BDB uses OSIS-like
   (`Gen`, `Psa`, `1Kin` in text, `bible://Gen.1.1` in links). Both map to 1–66.
 
 ## Checks (must pass before handoff)
 
 1. Same `books`, `verses` and `word_info` row counts and ids as the current dbs.
-2. Every existing column identical to the current db, except Hebrew `definition`.
-3. Hebrew `definition` starts with the old (600-char) text for every row where the old one was not
-   blank, modulo whitespace.
+2. Every existing column identical to the current db (both dbs, all rows).
+3. For every Hebrew word with a non-blank old definition, its `lexicon.definition` starts with that
+   old (600-char) text, modulo whitespace.
 4. `word_ref` unique and well-formed in both dbs.
-5. Every non-null `definition` has a `definition_json` and `lexicon_id`.
+5. Every word with a non-blank `definition` has a `lexicon_id` that exists in `lexicon`, and every
+   `lexicon` row has `definition_json`.
 6. Hand check ~20 words: John 3:16 (all), Genesis 1:1 (all), ὁ G3588, אֵת H853, אֱלֹהִים H430,
    an Aramaic word in Dan 2, a Hebrew mismatch case (H5921 → BDB H5922).
-7. Existing pytest suite passes with `DATA_DIR` pointed at the new files.
+7. Existing pytest suite passes with `DATA_DIR=build` (kjv.db linked in).
 8. Text-search startup still works (`word_notes()` loads), and load time is not much slower.
+9. All bulk work runs in scripts that print short summaries (Caleb's usage rule).
 
 ## Handoff
 
-Caleb copies the new files to the server himself, renames them over the old ones, and restarts the API.
+Caleb copies `build/greek.db` and `build/hebrew.db` to the server himself, over the old ones, and restarts the API.
 Old files stay on the Mac untouched as the backup.
 
 ## Later (not this round)
 
-- API: add `word_ref`, `language`, `lexicon_id`, `definition_json` to the word response; decode Greek
+- API: add `word_ref`, `language`, `lexicon_id` and the joined `lexicon.definition_json` to the word response; decode Greek
   and Hebrew morph codes into plain words.
 - Website word panel: Basic meaning, Strong's, Headword, Part of speech at the top; "In this verse"
   gloss + decoded parsing in one small line under the word; `definition_json` as groups → bullets →
