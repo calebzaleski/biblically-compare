@@ -1,5 +1,5 @@
 import os
-import sys
+lazy import sys
 import re
 import requests
 
@@ -20,7 +20,7 @@ def get_esv(book, chapter, verse=""):
     verse: "" for a whole chapter, "3" for one verse, "1-5" for a range -> q="Book 1:3".
     Steps: 1) build query params  2) GET (raise on HTTP error / empty passage)
            3) split "[1] text [2] text" on the [n] markers into one Verse per number.
-    Only valid within one chapter: every Verse is labelled with `chapter`.
+    Only valid within one chapter: every Verse is labeled with `chapter`.
     """
     params = {
         'q': f"{book} {chapter}:{verse}" if verse != "" else f"{book} {chapter}",
@@ -85,8 +85,8 @@ def search(term, book=None):
         response = requests.get(SEARCH_URL, params={'q': term, 'page-size': 100, 'page': page}, headers=headers)
         response.raise_for_status()
         data = response.json()
-        if data.get('total_results', 0) > 1000:
-            raise ValueError("response is over 1,000 result rows.")
+        if data.get('total_results', 0) > 10000:
+            raise ValueError("response is over 10,000 result rows.")
         total_pages = data.get('total_pages', 0)
         for result in data.get('results', []):
             # "1 John 3:16" -> book "1 John", chapter 3, verse 16
