@@ -76,6 +76,9 @@ Search translation text, whole-word match (`"word"` matches `word` but not `word
 
 ### `POST /search_text_loose`
 Search translation text, substring match (`"word"` also matches `words`, `sword`).
+If nothing matches, it trims one common ending (`eth`, `est`, `ing`, `ed`, `es`, `s`) off the last
+word, keeping at least 3 letters, and searches again: `detests` finds nothing, so it tries `detest`.
+`matched` in the response is the term that was actually used.
 
 Both content searches take:
 
@@ -195,10 +198,12 @@ What `/verse`, `/verses`, `/chapter` return (per verse).
      "word_info": [{"short_gloss": "...", "gloss": "..."}]}
   ],
   "occurred": 3,
-  "in_verses": 2
+  "in_verses": 2,
+  "matched": "detest"
 }
 ```
 `occurred` = total times the term appears; `in_verses` = number of verses containing it.
+`matched` = the term a loose search actually used; `null` for strict searches.
 `results` stops at 1000 verses even when `in_verses` is higher.
 
 Search speed: the Hebrew/Greek glosses for every verse (`search.word_notes()`) are loaded into
