@@ -1,0 +1,11 @@
+# Keep the image small: dbs are mounted at /app/data, secrets come from env, source/ is build-time data only.
+.venv
+__pycache__
+.DS_Store
+.git
+.env
+*.db
+*.db.bak
+main.log
+source
+bible_website

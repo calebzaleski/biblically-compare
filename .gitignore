@@ -1,10 +1,10 @@
-/.env
-/hebrew.db
-/greek.db
+.env
+*.db
 /source/Hebrew/hebrew_final.json
-/kjv.db
 /main.log
-.gitignore
-/.dockerignore
 /build/
 /.superpowers/
+.venv/
+__pycache__/
+.DS_Store
+.idea/

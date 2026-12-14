@@ -89,8 +89,7 @@ docker compose -f docker-compose.local.yml up --build   # same image as prod, on
 ## Git
 
 - Day-to-day work goes on `dev`. Get to `main` through a PR, not a direct push.
-- Stage files by name, not with `git add .` or `git add -A`. `.gitignore` doesn't cover `__pycache__/`,
-  `.DS_Store` or `.idea/`.
+- Stage files by name, not with `git add .` or `git add -A`.
 
 ## Known issues
 
