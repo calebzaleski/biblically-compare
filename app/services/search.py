@@ -11,8 +11,6 @@ from . import esv, passages
 
 pd.set_option('display.max_rows', None, 'display.max_columns', None, 'display.width', None)
 
-# 877823dfa0638c1929d63cadcc8ec78458c25b22 esv api
-
 # Searches list at most this many results. `occurred` and `in_verses` still count every match.
 MAX_RESULTS = 1000
 

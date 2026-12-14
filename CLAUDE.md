@@ -97,5 +97,3 @@ docker compose -f docker-compose.local.yml up --build   # same image as prod, on
 - Requests share one db session per database (`database.hebrew`, `database.greek`, and the KJV session
   in `services/translations.py`). Sessions aren't safe when requests overlap; a per-request session
   would fix it.
-- `app/services/search.py:11` has an ESV key in a comment. The repo is private; delete the line when
-  convenient.
