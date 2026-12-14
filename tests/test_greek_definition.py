@@ -18,6 +18,7 @@ from source.lexicon_common import ref_sort_key  # noqa: E402
 
 TBESG = os.path.join("source", "Greek",
                      "TBESG - Translators Brief lexicon of Extended Strongs for Greek - STEPBible.org CC BY.txt")
+pytestmark = pytest.mark.skipif(not os.path.exists(TBESG), reason="TBESG file not downloaded")
 
 
 @cache

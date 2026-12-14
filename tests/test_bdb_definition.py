@@ -13,6 +13,9 @@ pytest.importorskip("source.lexicon_common")
 from source.bdb_definition import bdb_plain_text, load_bdb, parse_bdb_definition  # noqa: E402
 from source.lexicon_common import norm, ref_sort_key  # noqa: E402
 
+pytestmark = pytest.mark.skipif(not os.path.exists(os.path.join("source", "Hebrew", "DictBDB.json")),
+                                reason="DictBDB.json not downloaded")
+
 
 @pytest.fixture(scope="module")
 def bdb():

@@ -21,3 +21,7 @@ __pycache__/
 /docs/superpowers/
 /CLAUDE.md
 /docker-compose.local.yml
+
+# Downloaded source data for the database builders, kept locally
+/source/Greek/*STEPBible*.txt
+/source/Hebrew/DictBDB.json
