@@ -8,3 +8,11 @@
 __pycache__/
 .DS_Store
 .idea/
+
+# Original Bible files nothing in the code uses; kept locally, not in git
+/source/Hebrew/OHB-All-Books-Genesis-to-Malachi-1.pdf
+/source/Hebrew/Original-Hebrew-Bible-Spreadsheet-Version-1.0.xlsx
+/source/Hebrew/hebrew_OT.json
+/source/Hebrew/hebrew_OT_tagged.json
+/source/Greek/plaingreek/
+/kjv_bible.json
