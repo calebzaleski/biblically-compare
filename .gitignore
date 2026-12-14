@@ -16,3 +16,8 @@ __pycache__/
 /source/Hebrew/hebrew_OT_tagged.json
 /source/Greek/plaingreek/
 /kjv_bible.json
+
+# Personal working files, kept locally
+/docs/superpowers/
+/CLAUDE.md
+/docker-compose.local.yml
