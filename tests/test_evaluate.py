@@ -8,6 +8,7 @@ these are skipped there and run via /test instead. The ESV test also hits the li
 """
 import os
 import re
+import fastapi
 import pytest
 from app.services import search, translations
 
@@ -60,8 +61,8 @@ def test_search_def_whole_word():
     lambda: search.search_content_loose("the", KJV, "kjv"),
 ], ids=["search_def", "strict", "loose"])
 def test_too_many_results(search):
-    """A very common word ("the") is over 10,000 rows, so the search refuses (app/routers/search.py -> 400)."""
-    with pytest.raises(ValueError, match="over 10,000"):
+    """A very common word ("the") is over 10,000 rows, so the search refuses with a 413."""
+    with pytest.raises(fastapi.HTTPException, match="413.*over 10,000"):
         search()
 
 

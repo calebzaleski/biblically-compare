@@ -4,7 +4,7 @@ Each endpoint gets "happy path" tests plus error tests that send bad input on pu
 the status code and error body:
 - 401 wrong API key, 422 missing API key or missing required param (FastAPI validation)
 - 400 TRANSLATION_NOT_SUPPORTED for an unknown translation code
-- 400 "over 10,000 result rows" when a search matches too much
+- 413 "over 10,000 result rows" when a search matches too much
 - 404 unknown path, 405 wrong HTTP method (every endpoint is POST)
 
 Not covered here: /test (it runs this suite, so it would call itself) and translation=esv
@@ -51,7 +51,7 @@ def assert_unsupported_translation(r, code):
 
 
 def assert_too_many_rows(r):
-    assert r.status_code == 400
+    assert r.status_code == 413
     assert "10,000" in r.json()["detail"]
 
 

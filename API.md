@@ -14,7 +14,8 @@ Response shapes are Pydantic models in `app/schema.py`; DB tables are SQLAlchemy
 - **`translation`** defaults to `kjv`. Supported codes come from `TRANSLATIONS` in `app/services/translations.py` (see `/translations`).
   Unsupported code → `400 {"detail": {"error_code": "TRANSLATION_NOT_SUPPORTED", "translation": "<code>"}}`.
 - Old Testament books pull originals/word info from `hebrew.db`; books in `passages.NT_BOOKS` from `greek.db`.
-- Other errors → `400 {"detail": "<message>"}`. Searches with more than 10,000 matching rows raise this.
+- Searches with more than 10,000 matching rows → `413 {"detail": "response is over 10,000 result rows."}`.
+- Other errors → `400 {"detail": "<message>"}`.
 
 ---
 
@@ -86,7 +87,7 @@ Both content searches take:
 
 **Returns:** `ContentSearchResponse`. Supports `kjv` and `esv`.
 `esv` uses the ESV search API, which matches whole words only, so `loose` with `esv` won't find
-substrings (`"word"` won't match `sword`). Both return 400 if there are over 10,000 hits.
+substrings (`"word"` won't match `sword`). Both return 413 if there are over 10,000 hits.
 
 Results list at most **1000 verses** (`search.MAX_RESULTS`), in Bible order. `occurred` and
 `in_verses` still count every match, so `in_verses > len(results)` means the list was cut.

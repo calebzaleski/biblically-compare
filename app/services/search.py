@@ -1,6 +1,7 @@
 import re
 import sys
 import functools
+import fastapi
 import pandas as pd
 from sqlalchemy import text
 
@@ -34,7 +35,7 @@ def search_def(search_term) -> schema.SearchResponse:
     df['book'] = df['book'].replace(passages.BOOK_NAME_FIXES)
     filtered_df = df[df['definition'].str.contains(rf'\b{re.escape(search_term)}\b', case=False, na=False, regex=True)]
     if len(filtered_df) > 10000:
-        raise ValueError("response is over 10,000 result rows.")
+        raise fastapi.HTTPException(status_code=413, detail="response is over 10,000 result rows.")
     subset = filtered_df[['id', 'book', 'chapter', 'verse', 'short_gloss', 'gloss', 'transliteration', 'definition']].head(MAX_RESULTS)
     records = subset.astype(object).where(pd.notnull(subset), None).to_dict(orient='records')
     return schema.SearchResponse(
@@ -91,7 +92,7 @@ def _content_response(translation_df, pattern, translation) -> schema.ContentSea
     """Attach Hebrew/Greek glosses to each matched verse; `pattern` is the regex counted for `occurred`.
     Lists the first MAX_RESULTS verses; the counts cover all of them."""
     if len(translation_df) > 10000:
-        raise ValueError("response is over 10,000 result rows.")
+        raise fastapi.HTTPException(status_code=413, detail="response is over 10,000 result rows.")
 
     notes = word_notes()
     results = []

@@ -15,6 +15,8 @@ def search(string):
     """Search Hebrew/Greek word definitions (services/search.py: search_def)."""
     try:
         response = search_service.search_def(string)
+    except fastapi.HTTPException:
+        raise
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400, detail=str(e))
@@ -29,6 +31,8 @@ def search_this(string, translation="kjv",book=None):
     engine = None if code == "esv" else passages.resolve_translation(translation)["engine"]
     try:
         response = search_service.search_content_strict(string, engine, code,book)
+    except fastapi.HTTPException:
+        raise
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400, detail=str(e))
@@ -43,6 +47,8 @@ def search_this(string, translation="kjv",book=None):
     engine = None if code == "esv" else passages.resolve_translation(translation)["engine"]
     try:
         response = search_service.search_content_loose(string, engine, code, book)
+    except fastapi.HTTPException:
+        raise
     except Exception as e:
         logger.error(e)
         raise fastapi.HTTPException(status_code=400, detail=str(e))

@@ -1,6 +1,7 @@
 import os
 lazy import sys
 import re
+import fastapi
 import requests
 
 from .. import schema
@@ -71,7 +72,7 @@ def search(term, book=None):
     """Word search over the ESV (used by /search_text_*). Returns list[dict] with keys
     book, chapter, verse, text -- the same columns search.py's SQL search produces.
 
-    Pages through the ESV search API 100 results at a time. Raises ValueError if the term has
+    Pages through the ESV search API 100 results at a time. Raises a 413 if the term has
     over 10,000 hits (checked after page 1, so a huge search costs only one request).
 
     The ESV API can't limit a search to one book, so `book` filters the rows afterward, with the
@@ -86,7 +87,7 @@ def search(term, book=None):
         response.raise_for_status()
         data = response.json()
         if data.get('total_results', 0) > 10000:
-            raise ValueError("response is over 10,000 result rows.")
+            raise fastapi.HTTPException(status_code=413, detail="response is over 10,000 result rows.")
         total_pages = data.get('total_pages', 0)
         for result in data.get('results', []):
             # "1 John 3:16" -> book "1 John", chapter 3, verse 16
