@@ -17,6 +17,7 @@ hebrew_engine = _engine("hebrew.db")
 greek_engine = _engine("greek.db")
 kjv_engine = _engine("kjv.db")
 
-# Original-language dbs (Hebrew OT / Greek NT); passed into passages.load_passage per request.
-hebrew = sessionmaker(bind=hebrew_engine)()
-greek = sessionmaker(bind=greek_engine)()
+# Session makers for the original-language dbs (Hebrew OT / Greek NT). Open one per request
+# with `with database.Hebrew() as hebrew:` so it closes when the request ends.
+Hebrew = sessionmaker(bind=hebrew_engine)
+Greek = sessionmaker(bind=greek_engine)

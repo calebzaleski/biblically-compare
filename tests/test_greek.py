@@ -35,7 +35,8 @@ def nfc(value):
 
 def load(book, chapter, verse_s=None, verse_e=None):
     """Shortcut for passages.load_passage with the app's real db sessions and KJV text."""
-    return passages.load_passage(database.hebrew, database.greek, "kjv", book, chapter, verse_s, verse_e)
+    with database.Hebrew() as hebrew, database.Greek() as greek:
+        return passages.load_passage(hebrew, greek, "kjv", book, chapter, verse_s, verse_e)
 
 
 def test_greek_verse():

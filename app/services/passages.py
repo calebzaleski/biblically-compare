@@ -52,7 +52,7 @@ def book_name_variants(book: str) -> set[str]:
 def resolve_translation(code: str) -> dict:
     """Look up a translation code (e.g. "kjv") in translations.TRANSLATIONS.
 
-    Returns the entry dict ({"label", "engine", "session"}).
+    Returns the entry dict ({"label", "engine", "make_session"}).
     Raises HTTP 400 TRANSLATION_NOT_SUPPORTED if the code is unknown. Note "esv" is NOT in
     that registry (it has no db), so only load_passage handles it; search endpoints reject it.
     """
@@ -92,7 +92,8 @@ def load_passage(hebrew_session, greek_session, translation, book, chapter, vers
     else:
         # Steps 1+2 together: translation text + original-language data, all from local dbs
         entry = resolve_translation(translation)
-        translation_v, original_v, word_info = fetch_verse_data(entry["session"], hebrew_session, greek_session, book, chapter, verse_s, verse_e)
+        with entry["make_session"]() as translation_session:
+            translation_v, original_v, word_info = fetch_verse_data(translation_session, hebrew_session, greek_session, book, chapter, verse_s, verse_e)
     # Step 3: line them up by verse number
     return build_verse_responses(translation_v, original_v, word_info, code)
 

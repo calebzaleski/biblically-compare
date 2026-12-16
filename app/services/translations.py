@@ -6,7 +6,7 @@ TRANSLATIONS = {
     "kjv": {
         "label": "King James Version",
         "engine": kjv_engine,
-        "session": sessionmaker(bind=kjv_engine)(),
+        "make_session": sessionmaker(bind=kjv_engine),
     },
 }
 

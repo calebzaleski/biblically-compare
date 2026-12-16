@@ -13,7 +13,8 @@ router = fastapi.APIRouter()
 def get_verse(book, chapter: int, verse: int, translation="kjv"):
     """One verse. Flow: passages.load_passage -> (esv.py | local db) -> build_verse_responses."""
     try:
-        responses = passages.load_passage(database.hebrew, database.greek, translation, book, chapter, verse)
+        with database.Hebrew() as hebrew, database.Greek() as greek:
+            responses = passages.load_passage(hebrew, greek, translation, book, chapter, verse)
     except fastapi.HTTPException:
         raise
     except Exception:
@@ -26,7 +27,8 @@ def get_verse(book, chapter: int, verse: int, translation="kjv"):
 def get_verses(book, chapter: int, verse_s: int, verse_e: int, translation="kjv"):
     """Verse range in one chapter. Flow: passages.load_passage (see REQUEST FLOW in services/passages.py)."""
     try:
-        return passages.load_passage(database.hebrew, database.greek, translation, book, chapter, verse_s, verse_e)
+        with database.Hebrew() as hebrew, database.Greek() as greek:
+            return passages.load_passage(hebrew, greek, translation, book, chapter, verse_s, verse_e)
     except fastapi.HTTPException:
         raise
     except Exception:
@@ -38,7 +40,8 @@ def get_verses(book, chapter: int, verse_s: int, verse_e: int, translation="kjv"
 def get_chapter(book, chapter: int, translation="kjv"):
     """Whole chapter. Flow: passages.load_passage (see REQUEST FLOW in services/passages.py)."""
     try:
-        return passages.load_passage(database.hebrew, database.greek, translation, book, chapter)
+        with database.Hebrew() as hebrew, database.Greek() as greek:
+            return passages.load_passage(hebrew, greek, translation, book, chapter)
     except fastapi.HTTPException:
         raise
     except Exception:

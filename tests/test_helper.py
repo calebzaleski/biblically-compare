@@ -83,7 +83,8 @@ def test_require_api_key_wrong():
 @needs_dbs
 def test_load_passage_esv_hebrew():
     """Genesis 1:1 in ESV: text from the ESV API, Hebrew original + 7 words from hebrew.db."""
-    payload = passages.load_passage(database.hebrew, database.greek, "esv", "genesis", 1, 1)
+    with database.Hebrew() as hebrew, database.Greek() as greek:
+        payload = passages.load_passage(hebrew, greek, "esv", "genesis", 1, 1)
     assert len(payload) == 1
     assert payload[0]["translation"] == "esv"
     assert payload[0]["text"].text == "In the beginning, God created the heavens and the earth."
@@ -95,7 +96,8 @@ def test_load_passage_esv_hebrew():
 @needs_dbs
 def test_load_passage_esv_greek():
     """John 11:35 in ESV: text from the ESV API, Greek original + 3 words from greek.db."""
-    payload = passages.load_passage(database.hebrew, database.greek, "ESV", "john", 11, 35)  # code is case-insensitive
+    with database.Hebrew() as hebrew, database.Greek() as greek:
+        payload = passages.load_passage(hebrew, greek, "ESV", "john", 11, 35)  # code is case-insensitive
     assert len(payload) == 1
     assert payload[0]["translation"] == "esv"
     assert payload[0]["text"].text == "Jesus wept."
